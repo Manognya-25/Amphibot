@@ -1,0 +1,864 @@
+<?xml version="1.0" ?>
+<!--
+  AMPHIBOT — Gazebo Harmonic Populated World
+  ===========================================
+  WHAT'S NEW vs the empty placeholder world:
+    - 40+ garbage objects scattered across the water surface and riverbed
+    - Each object is shaped/colored to match what YOLO's COCO model detects:
+        bottle    → tall white cylinder  (plastic bottle)
+        cup       → short wide cylinder  (disposable cup)
+        bowl      → flat wide cylinder   (plastic container)
+        handbag   → flattened box        (plastic bag)
+        backpack  → box                  (discarded bag)
+        cell phone→ thin flat box        (e-waste)
+        scissors  → thin flat box        (metal debris)
+    - Two pollution ZONES: surface cluster (0.02m Z) + submerged cluster (-1.5m Z)
+    - Riverbank walls (boxes) give LiDAR real geometry to map
+    - Oil slick patch (large flat dark disc) for visual turbidity
+    - Underwater rocky riverbed (irregular box clusters)
+    - Multiple lighting conditions: sun + ambient underwater fill light
+    - All objects are static=true (no physics needed — saves CPU)
+
+  Why these shapes match YOLO:
+    COCO YOLOv8 was trained on real photos. It learned:
+      bottle  = tall narrow cylinder, usually white/clear/green
+      cup     = short wider cylinder, usually white/brown
+      bowl    = wide flat disc shape, usually white/ceramic
+      handbag = rectangular flat blob
+      cell phone = thin dark rectangle
+    Gazebo objects don't need to be photorealistic — they need the RIGHT
+    PROPORTIONS and COLORS so the rendered camera frame contains the
+    silhouette/shape signatures YOLO was trained on.
+    High visual contrast against the blue/green water background matters.
+
+  Camera field of view coverage:
+    Camera FOV = 1.2 rad (~69°), mounted 0.22m forward on robot.
+    Objects placed 1–8m ahead of robot starting position (0,0)
+    so they enter the FOV as the robot moves forward.
+
+  Launch:
+    gz sim gazebo/amphibot_world.sdf
+-->
+<sdf version="1.10">
+  <world name="amphibot_world">
+
+    <!-- ================================================================
+         PHYSICS
+         ================================================================ -->
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+
+    <!-- ================================================================
+         SYSTEM PLUGINS
+         ================================================================ -->
+    <plugin filename="gz-sim-physics-system"
+            name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-sensors-system"
+            name="gz::sim::systems::Sensors">
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <plugin filename="gz-sim-user-commands-system"
+            name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system"
+            name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-contact-system"
+            name="gz::sim::systems::Contact"/>
+
+    <!-- Buoyancy — uniform fresh water density -->
+    <plugin filename="gz-sim-buoyancy-system"
+            name="gz::sim::systems::Buoyancy">
+      <uniform_fluid_density>1000</uniform_fluid_density>
+    </plugin>
+
+    <!-- ================================================================
+         LIGHTING
+         Sun above + a fill light for underwater visibility
+         ================================================================ -->
+    <light name="sun" type="directional">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 20 0 0 0</pose>
+      <diffuse>0.85 0.85 0.80 1</diffuse>
+      <specular>0.3 0.3 0.3 1</specular>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <!-- Fill light: underwater objects need illumination -->
+    <light name="underwater_fill" type="point">
+      <pose>5 0 -1.0 0 0 0</pose>
+      <diffuse>0.4 0.5 0.7 1</diffuse>
+      <specular>0.1 0.1 0.1 1</specular>
+      <attenuation>
+        <range>20</range>
+        <constant>0.5</constant>
+        <linear>0.05</linear>
+        <quadratic>0.002</quadratic>
+      </attenuation>
+    </light>
+
+    <!-- ================================================================
+         ENVIRONMENT GEOMETRY
+         ================================================================ -->
+
+    <!-- Riverbed — dark sandy bottom at Z = -3m -->
+    <model name="riverbed">
+      <static>true</static>
+      <pose>10 0 -3.0 0 0 0</pose>
+      <link name="link">
+        <collision name="col">
+          <geometry><plane><normal>0 0 1</normal></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>60 30</size></plane></geometry>
+          <material>
+            <ambient>0.35 0.28 0.18 1</ambient>
+            <diffuse>0.42 0.34 0.20 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Ground plane (riverbank / dry land) -->
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>100 100</size></plane></geometry>
+          <material>
+            <ambient>0.22 0.45 0.18 1</ambient>
+            <diffuse>0.28 0.52 0.22 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Water surface — semi-transparent blue plane at Z=0 -->
+    <model name="water_surface">
+      <static>true</static>
+      <pose>0 0 0 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>60 30</size></plane></geometry>
+          <material>
+            <ambient>0.0 0.25 0.55 0.65</ambient>
+            <diffuse>0.0 0.35 0.75 0.65</diffuse>
+          </material>
+          <transparency>0.35</transparency>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Left riverbank wall — LiDAR can map this -->
+    <model name="bank_left">
+      <static>true</static>
+      <pose>0 8.0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col">
+          <geometry><box><size>40 0.5 3.0</size></box></geometry>
+        </collision>
+        <visual name="vis">
+          <geometry><box><size>40 0.5 3.0</size></box></geometry>
+          <material>
+            <ambient>0.45 0.38 0.25 1</ambient>
+            <diffuse>0.52 0.44 0.30 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Right riverbank wall -->
+    <model name="bank_right">
+      <static>true</static>
+      <pose>0 -8.0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col">
+          <geometry><box><size>40 0.5 3.0</size></box></geometry>
+        </collision>
+        <visual name="vis">
+          <geometry><box><size>40 0.5 3.0</size></box></geometry>
+          <material>
+            <ambient>0.45 0.38 0.25 1</ambient>
+            <diffuse>0.52 0.44 0.30 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- Rocks on riverbed (LiDAR obstacles + visual landmarks) -->
+    <model name="rock_1">
+      <static>true</static><pose>6.0 2.5 -2.7 0.2 0.1 0.5</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.6 0.5 0.4</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.6 0.5 0.4</size></box></geometry>
+          <material><ambient>0.4 0.38 0.35 1</ambient><diffuse>0.45 0.42 0.38 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="rock_2">
+      <static>true</static><pose>9.0 -3.0 -2.65 0.1 0.3 1.2</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.8 0.7 0.5</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.8 0.7 0.5</size></box></geometry>
+          <material><ambient>0.38 0.35 0.32 1</ambient><diffuse>0.42 0.40 0.36 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="rock_3">
+      <static>true</static><pose>14.0 1.0 -2.72 0.05 0.2 0.8</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.5 0.4 0.35</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.5 0.4 0.35</size></box></geometry>
+          <material><ambient>0.40 0.37 0.33 1</ambient><diffuse>0.44 0.41 0.37 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ================================================================
+         OIL / FOAM SLICK (large dark disc on water surface)
+         Visual turbidity indicator — dark oily patch
+         ================================================================ -->
+    <model name="oil_slick_1">
+      <static>true</static>
+      <pose>5.0 1.5 0.01 0 0 0</pose>
+      <link name="link">
+        <visual name="vis">
+          <geometry><cylinder><radius>1.8</radius><length>0.01</length></cylinder></geometry>
+          <material>
+            <ambient>0.12 0.10 0.08 0.85</ambient>
+            <diffuse>0.15 0.12 0.08 0.85</diffuse>
+          </material>
+          <transparency>0.15</transparency>
+        </visual>
+      </link>
+    </model>
+    <model name="oil_slick_2">
+      <static>true</static>
+      <pose>12.0 -2.0 0.01 0 0 0.4</pose>
+      <link name="link">
+        <visual name="vis">
+          <geometry><cylinder><radius>2.5</radius><length>0.01</length></cylinder></geometry>
+          <material>
+            <ambient>0.10 0.08 0.06 0.80</ambient>
+            <diffuse>0.12 0.10 0.07 0.80</diffuse>
+          </material>
+          <transparency>0.20</transparency>
+        </visual>
+      </link>
+    </model>
+    <!-- White foam patch -->
+    <model name="foam_patch_1">
+      <static>true</static>
+      <pose>7.5 -1.0 0.02 0 0 0</pose>
+      <link name="link">
+        <visual name="vis">
+          <geometry><cylinder><radius>1.2</radius><length>0.02</length></cylinder></geometry>
+          <material>
+            <ambient>0.92 0.92 0.90 0.9</ambient>
+            <diffuse>0.95 0.95 0.93 0.9</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ================================================================
+         GARBAGE OBJECTS — SURFACE ZONE  (Z = 0.05 — floating)
+
+         COCO "bottle" class:
+           Shape: tall narrow cylinder  H=0.22m  R=0.035m
+           Color: white/clear (high contrast against water)
+         ================================================================ -->
+
+    <model name="bottle_1">
+      <static>true</static><pose>2.0 0.3 0.05 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="bottle_2">
+      <static>true</static><pose>3.5 -0.8 0.05 0 0 0.3</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.20 0.75 0.20 1</ambient><diffuse>0.22 0.80 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="bottle_3">
+      <static>true</static><pose>5.5 1.2 0.05 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.85 0.20 0.20 1</ambient><diffuse>0.90 0.22 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="bottle_4">
+      <static>true</static><pose>8.0 -1.5 0.05 0.1 0 0.5</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.90 0.85 0.20 1</ambient><diffuse>0.92 0.88 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="bottle_5">
+      <static>true</static><pose>11.0 2.0 0.05 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.15 0.45 0.85 1</ambient><diffuse>0.18 0.50 0.90 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="bottle_6">
+      <static>true</static><pose>14.5 -0.5 0.05 0 0 1.0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.93 0.93 0.93 1</ambient><diffuse>0.96 0.96 0.96 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ================================================================
+         COCO "cup" class:
+           Shape: short wide cylinder  H=0.10m  R=0.045m
+           Color: white / light brown (coffee cup appearance)
+         ================================================================ -->
+
+    <model name="cup_1">
+      <static>true</static><pose>2.5 -0.4 0.03 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry>
+          <material><ambient>0.95 0.93 0.88 1</ambient><diffuse>0.97 0.95 0.90 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="cup_2">
+      <static>true</static><pose>4.8 1.8 0.03 0 0 0.7</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry>
+          <material><ambient>0.85 0.55 0.25 1</ambient><diffuse>0.88 0.58 0.28 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="cup_3">
+      <static>true</static><pose>9.5 0.5 0.03 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry>
+          <material><ambient>0.95 0.92 0.88 1</ambient><diffuse>0.97 0.94 0.90 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="cup_4">
+      <static>true</static><pose>13.0 3.0 0.03 0 0 1.2</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry>
+          <material><ambient>0.90 0.55 0.22 1</ambient><diffuse>0.93 0.58 0.25 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ================================================================
+         COCO "bowl" class:
+           Shape: wide flat cylinder  H=0.06m  R=0.09m
+           Color: white/light grey (plastic bowl appearance)
+         ================================================================ -->
+
+    <model name="bowl_1">
+      <static>true</static><pose>3.0 1.5 0.02 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.09</radius><length>0.06</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.09</radius><length>0.06</length></cylinder></geometry>
+          <material><ambient>0.93 0.93 0.93 1</ambient><diffuse>0.95 0.95 0.95 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="bowl_2">
+      <static>true</static><pose>7.0 -2.5 0.02 0 0 0.4</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.09</radius><length>0.06</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.09</radius><length>0.06</length></cylinder></geometry>
+          <material><ambient>0.88 0.88 0.88 1</ambient><diffuse>0.90 0.90 0.90 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="bowl_3">
+      <static>true</static><pose>15.0 1.5 0.02 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.09</radius><length>0.06</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.09</radius><length>0.06</length></cylinder></geometry>
+          <material><ambient>0.25 0.60 0.85 1</ambient><diffuse>0.28 0.65 0.88 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ================================================================
+         COCO "handbag" class:
+           Shape: flattened box  0.30 × 0.22 × 0.04m
+           Color: dark (black/brown plastic bag appearance)
+         ================================================================ -->
+
+    <model name="handbag_1">
+      <static>true</static><pose>4.0 -1.2 0.02 0 0 0.3</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.30 0.22 0.04</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.30 0.22 0.04</size></box></geometry>
+          <material><ambient>0.10 0.10 0.10 1</ambient><diffuse>0.12 0.12 0.12 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="handbag_2">
+      <static>true</static><pose>6.5 2.5 0.02 0 0 1.1</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.30 0.22 0.04</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.30 0.22 0.04</size></box></geometry>
+          <material><ambient>0.12 0.10 0.08 1</ambient><diffuse>0.14 0.12 0.10 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="handbag_3">
+      <static>true</static><pose>10.5 -3.0 0.02 0 0 0.8</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.30 0.22 0.04</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.30 0.22 0.04</size></box></geometry>
+          <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.10 0.10 0.10 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ================================================================
+         COCO "backpack" class:
+           Shape: taller box  0.28 × 0.18 × 0.40m
+           Color: dark blue / black
+         ================================================================ -->
+
+    <model name="backpack_1">
+      <static>true</static><pose>5.0 -2.0 0.10 0 0 0.5</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.28 0.18 0.40</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.28 0.18 0.40</size></box></geometry>
+          <material><ambient>0.08 0.10 0.22 1</ambient><diffuse>0.10 0.12 0.25 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="backpack_2">
+      <static>true</static><pose>12.5 1.5 0.10 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.28 0.18 0.40</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.28 0.18 0.40</size></box></geometry>
+          <material><ambient>0.22 0.08 0.08 1</ambient><diffuse>0.25 0.10 0.10 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ================================================================
+         COCO "cell phone" class (electronic waste):
+           Shape: thin flat rectangle  0.14 × 0.07 × 0.01m
+           Color: dark grey / black
+         ================================================================ -->
+
+    <model name="cellphone_1">
+      <static>true</static><pose>3.8 0.8 0.01 0 0 0.2</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.14 0.07 0.01</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.14 0.07 0.01</size></box></geometry>
+          <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.10 0.10 0.10 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="cellphone_2">
+      <static>true</static><pose>9.0 2.8 0.01 0 0 1.5</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.14 0.07 0.01</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.14 0.07 0.01</size></box></geometry>
+          <material><ambient>0.06 0.06 0.06 1</ambient><diffuse>0.08 0.08 0.08 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ================================================================
+         COCO "scissors" class (metal debris):
+           Shape: thin flat elongated box  0.20 × 0.06 × 0.008m
+           Color: silver/metallic grey
+         ================================================================ -->
+
+    <model name="scissors_1">
+      <static>true</static><pose>6.0 -0.5 0.01 0 0 0.8</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.20 0.06 0.008</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.20 0.06 0.008</size></box></geometry>
+          <material><ambient>0.70 0.72 0.75 1</ambient><diffuse>0.75 0.77 0.80 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="scissors_2">
+      <static>true</static><pose>11.5 -1.8 0.01 0 0 0.2</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.20 0.06 0.008</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.20 0.06 0.008</size></box></geometry>
+          <material><ambient>0.68 0.70 0.73 1</ambient><diffuse>0.72 0.74 0.77 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ================================================================
+         COCO "wine glass" class (glass shard):
+           Shape: tall narrow cylinder with wider base - approximate as
+                  two stacked cylinders (stem + bowl)
+           Color: clear / light blue tint
+         ================================================================ -->
+
+    <model name="wineglass_1">
+      <static>true</static><pose>7.5 1.8 0.06 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.04</radius><length>0.18</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.04</radius><length>0.18</length></cylinder></geometry>
+          <material><ambient>0.80 0.88 0.95 0.7</ambient><diffuse>0.85 0.92 0.98 0.7</diffuse></material>
+          <transparency>0.30</transparency></visual>
+      </link>
+    </model>
+
+    <!-- ================================================================
+         GARBAGE CLUSTER — SUBMERGED ZONE  (Z = -1.5m underwater)
+         These appear when the robot dives.
+         Same shape logic as above but at depth.
+         ================================================================ -->
+
+    <!-- Submerged bottles -->
+    <model name="bottle_sub_1">
+      <static>true</static><pose>6.0 1.0 -1.5 0.3 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.88 0.88 0.88 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="bottle_sub_2">
+      <static>true</static><pose>8.5 -2.0 -1.4 0.5 0.2 1.0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.20 0.75 0.20 1</ambient><diffuse>0.22 0.80 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="bottle_sub_3">
+      <static>true</static><pose>12.0 0.8 -1.6 0.8 0 0.3</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.90 0.90 0.90 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Submerged bags (handbags) -->
+    <model name="handbag_sub_1">
+      <static>true</static><pose>7.0 -1.5 -1.5 0 0.1 0.4</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.30 0.22 0.04</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.30 0.22 0.04</size></box></geometry>
+          <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.10 0.10 0.10 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="handbag_sub_2">
+      <static>true</static><pose>10.0 2.0 -1.45 0.2 0 1.0</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.30 0.22 0.04</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.30 0.22 0.04</size></box></geometry>
+          <material><ambient>0.10 0.10 0.10 1</ambient><diffuse>0.12 0.12 0.12 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Submerged cups -->
+    <model name="cup_sub_1">
+      <static>true</static><pose>9.0 0.5 -1.5 0.1 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry>
+          <material><ambient>0.92 0.90 0.85 1</ambient><diffuse>0.95 0.93 0.88 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Submerged e-waste / cell phone -->
+    <model name="cellphone_sub_1">
+      <static>true</static><pose>11.0 -1.0 -1.55 0 0.05 0.3</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.14 0.07 0.01</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.14 0.07 0.01</size></box></geometry>
+          <material><ambient>0.07 0.07 0.07 1</ambient><diffuse>0.09 0.09 0.09 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Submerged tyre (large flat cylinder — recognizable silhouette) -->
+    <model name="tyre_sub_1">
+      <static>true</static><pose>8.0 1.5 -1.6 1.5707 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.28</radius><length>0.20</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.28</radius><length>0.20</length></cylinder></geometry>
+          <material><ambient>0.06 0.06 0.06 1</ambient><diffuse>0.08 0.08 0.08 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="tyre_sub_2">
+      <static>true</static><pose>14.0 -2.5 -1.5 1.5707 0 0.5</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.28</radius><length>0.20</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.28</radius><length>0.20</length></cylinder></geometry>
+          <material><ambient>0.05 0.05 0.05 1</ambient><diffuse>0.07 0.07 0.07 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- Submerged metal debris / scissors -->
+    <model name="scissors_sub_1">
+      <static>true</static><pose>13.5 1.0 -1.48 0 0.05 1.0</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.20 0.06 0.008</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.20 0.06 0.008</size></box></geometry>
+          <material><ambient>0.68 0.70 0.73 1</ambient><diffuse>0.72 0.74 0.77 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <!-- ================================================================
+         DENSE GARBAGE CLUSTER — hotspot at X=16-20 (mission endpoint)
+         High density triggers HIGH pollution level in the dashboard.
+         ================================================================ -->
+
+    <model name="cluster_bottle_1">
+      <static>true</static><pose>16.5 0.2 0.05 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.93 0.93 0.93 1</ambient><diffuse>0.96 0.96 0.96 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="cluster_bottle_2">
+      <static>true</static><pose>17.0 0.5 0.05 0 0 0.4</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.20 0.75 0.20 1</ambient><diffuse>0.22 0.80 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="cluster_bottle_3">
+      <static>true</static><pose>17.5 -0.3 0.05 0 0 0.8</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.035</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.85 0.22 0.22 1</ambient><diffuse>0.90 0.25 0.25 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="cluster_cup_1">
+      <static>true</static><pose>16.2 -0.6 0.03 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry>
+          <material><ambient>0.95 0.92 0.88 1</ambient><diffuse>0.97 0.94 0.90 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="cluster_cup_2">
+      <static>true</static><pose>18.0 0.8 0.03 0 0 1.0</pose>
+      <link name="link">
+        <collision name="col"><geometry><cylinder><radius>0.045</radius><length>0.10</length></cylinder></geometry></collision>
+        <visual name="vis"><geometry><cylinder><radius>0.045</radius><length>0.22</length></cylinder></geometry>
+          <material><ambient>0.88 0.55 0.22 1</ambient><diffuse>0.90 0.58 0.25 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="cluster_bag_1">
+      <static>true</static><pose>16.8 1.2 0.02 0 0 0.6</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.30 0.22 0.04</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.30 0.22 0.04</size></box></geometry>
+          <material><ambient>0.08 0.08 0.08 1</ambient><diffuse>0.10 0.10 0.10 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="cluster_bag_2">
+      <static>true</static><pose>18.5 -0.8 0.02 0 0 1.3</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.30 0.22 0.04</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.30 0.22 0.04</size></box></geometry>
+          <material><ambient>0.10 0.08 0.06 1</ambient><diffuse>0.12 0.10 0.08 1</diffuse></material></visual>
+      </link>
+    </model>
+    <!-- Dense cluster oil slick -->
+    <model name="cluster_oil">
+      <static>true</static><pose>17.5 0 0.01 0 0 0</pose>
+      <link name="link">
+        <visual name="vis">
+          <geometry><cylinder><radius>2.2</radius><length>0.01</length></cylinder></geometry>
+          <material>
+            <ambient>0.08 0.07 0.05 0.88</ambient>
+            <diffuse>0.10 0.08 0.06 0.88</diffuse>
+          </material>
+          <transparency>0.12</transparency>
+        </visual>
+      </link>
+    </model>
+
+    <!-- ================================================================
+         AMPHIBOT ROBOT MODEL
+         ================================================================ -->
+    <model name="amphibot">
+      <pose>0 0 0.15 0 0 0</pose>
+
+      <link name="base_link">
+        <inertial>
+          <mass>8.0</mass>
+          <inertia>
+            <ixx>0.2</ixx><iyy>0.3</iyy><izz>0.4</izz>
+            <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+          </inertia>
+        </inertial>
+
+        <collision name="body_col">
+          <geometry><box><size>0.5 0.3 0.15</size></box></geometry>
+        </collision>
+        <visual name="body_vis">
+          <geometry><box><size>0.5 0.3 0.15</size></box></geometry>
+          <material>
+            <ambient>0.10 0.50 1.0 1</ambient>
+            <diffuse>0.12 0.58 1.0 1</diffuse>
+          </material>
+        </visual>
+
+        <!-- IMU -->
+        <sensor name="imu" type="imu">
+          <always_on>true</always_on>
+          <update_rate>200</update_rate>
+          <topic>/model/amphibot/sensor/imu/imu</topic>
+          <imu>
+            <angular_velocity>
+              <x><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev></noise></x>
+              <y><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev></noise></y>
+              <z><noise type="gaussian"><mean>0</mean><stddev>0.002</stddev></noise></z>
+            </angular_velocity>
+            <linear_acceleration>
+              <x><noise type="gaussian"><mean>0</mean><stddev>0.017</stddev></noise></x>
+              <y><noise type="gaussian"><mean>0</mean><stddev>0.017</stddev></noise></y>
+              <z><noise type="gaussian"><mean>0</mean><stddev>0.017</stddev></noise></z>
+            </linear_acceleration>
+          </imu>
+        </sensor>
+
+        <!-- Altimeter -->
+        <sensor name="altimeter" type="altimeter">
+          <always_on>true</always_on>
+          <update_rate>50</update_rate>
+          <topic>/model/amphibot/sensor/altimeter/altimeter</topic>
+        </sensor>
+
+        <!-- LiDAR -->
+        <sensor name="lidar" type="gpu_lidar">
+          <always_on>true</always_on>
+          <update_rate>20</update_rate>
+          <topic>/model/amphibot/sensor/lidar/scan</topic>
+          <lidar>
+            <scan>
+              <horizontal>
+                <samples>360</samples>
+                <min_angle>-3.14159</min_angle>
+                <max_angle>3.14159</max_angle>
+              </horizontal>
+            </scan>
+            <range>
+              <min>0.05</min><max>20.0</max><resolution>0.01</resolution>
+            </range>
+            <noise type="gaussian"><mean>0.0</mean><stddev>0.01</stddev></noise>
+          </lidar>
+        </sensor>
+
+        <!-- Camera — forward-facing, slight downward tilt to see surface objects -->
+        <sensor name="camera" type="camera">
+          <always_on>true</always_on>
+          <update_rate>30</update_rate>
+          <topic>/model/amphibot/sensor/camera/image</topic>
+          <camera>
+            <horizontal_fov>1.2</horizontal_fov>
+            <image>
+              <width>640</width>
+              <height>480</height>
+              <format>RGB_INT8</format>
+            </image>
+            <clip><near>0.05</near><far>50</far></clip>
+            <noise type="gaussian"><mean>0.0</mean><stddev>0.007</stddev></noise>
+          </camera>
+          <!-- Raised slightly + more downward tilt (0.25 rad) to see
+               objects on the water surface ahead of the robot -->
+          <pose>0.22 0 0.08 0 0.25 0</pose>
+        </sensor>
+
+      </link>
+
+      <!-- Left wheel -->
+      <link name="left_wheel">
+        <pose>0.0 0.18 0 -1.5707 0 0</pose>
+        <inertial><mass>0.4</mass></inertial>
+        <collision name="col">
+          <geometry><cylinder><radius>0.06</radius><length>0.04</length></cylinder></geometry>
+        </collision>
+        <visual name="vis">
+          <geometry><cylinder><radius>0.06</radius><length>0.04</length></cylinder></geometry>
+          <material><ambient>0.08 0.08 0.08 1</ambient></material>
+        </visual>
+      </link>
+      <joint name="left_wheel_joint" type="revolute">
+        <parent>base_link</parent><child>left_wheel</child>
+        <axis><xyz>0 0 1</xyz><limit><lower>-1e16</lower><upper>1e16</upper></limit></axis>
+      </joint>
+
+      <!-- Right wheel -->
+      <link name="right_wheel">
+        <pose>0.0 -0.18 0 -1.5707 0 0</pose>
+        <inertial><mass>0.4</mass></inertial>
+        <collision name="col">
+          <geometry><cylinder><radius>0.06</radius><length>0.04</length></cylinder></geometry>
+        </collision>
+        <visual name="vis">
+          <geometry><cylinder><radius>0.06</radius><length>0.04</length></cylinder></geometry>
+          <material><ambient>0.08 0.08 0.08 1</ambient></material>
+        </visual>
+      </link>
+      <joint name="right_wheel_joint" type="revolute">
+        <parent>base_link</parent><child>right_wheel</child>
+        <axis><xyz>0 0 1</xyz><limit><lower>-1e16</lower><upper>1e16</upper></limit></axis>
+      </joint>
+
+      <!-- DiffDrive -->
+      <plugin filename="gz-sim-diff-drive-system"
+              name="gz::sim::systems::DiffDrive">
+        <left_joint>left_wheel_joint</left_joint>
+        <right_joint>right_wheel_joint</right_joint>
+        <wheel_separation>0.36</wheel_separation>
+        <wheel_radius>0.06</wheel_radius>
+        <max_linear_acceleration>2.0</max_linear_acceleration>
+        <min_linear_acceleration>-2.0</min_linear_acceleration>
+        <max_angular_acceleration>3.0</max_angular_acceleration>
+        <topic>/model/amphibot/cmd_vel</topic>
+        <odom_topic>/model/amphibot/odometry</odom_topic>
+        <tf_topic>/model/amphibot/tf</tf_topic>
+        <frame_id>odom</frame_id>
+        <child_frame_id>base_link</child_frame_id>
+      </plugin>
+
+      <plugin filename="gz-sim-pose-publisher-system"
+              name="gz::sim::systems::PosePublisher">
+        <publish_link_pose>true</publish_link_pose>
+        <use_pose_vector_msg>true</use_pose_vector_msg>
+        <static_publisher>false</static_publisher>
+        <static_update_frequency>1</static_update_frequency>
+      </plugin>
+
+      <plugin filename="gz-sim-odometry-publisher-system"
+              name="gz::sim::systems::OdometryPublisher">
+        <odom_frame>odom</odom_frame>
+        <robot_base_frame>base_link</robot_base_frame>
+        <dimensions>3</dimensions>
+      </plugin>
+
+    </model>
+
+  </world>
+</sdf>

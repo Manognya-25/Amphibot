@@ -1,0 +1,3695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AMPHIBOT — Mission Control v5</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#010b16;--panel:#020e1c;--b:rgba(0,200,255,.09);
+  --teal:#00d4ff;--yellow:#ffd600;--orange:#ff6820;
+  --green:#00ff88;--purple:#b060ff;--red:#ff2d55;--dim:#2d5570;--text:#8ecce0;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:'Share Tech Mono',monospace}
+#app{display:grid;grid-template-columns:230px 1fr 270px;grid-template-rows:44px 1fr 190px;height:100vh;gap:1px;background:rgba(0,180,255,.06)}
+#tb{grid-column:1/-1;background:#010c18;border-bottom:1px solid rgba(0,200,255,.14);display:flex;align-items:center;padding:0 14px;gap:10px}
+.logo{font-family:'Orbitron',monospace;font-weight:900;font-size:.88rem;color:var(--teal);letter-spacing:4px;text-shadow:0 0 18px rgba(0,212,255,.5)}
+.logo b{color:var(--yellow);font-style:normal}
+.vs{width:1px;height:20px;background:rgba(0,200,255,.12)}
+.chip .k{font-size:.46rem;color:var(--dim);letter-spacing:2px;text-transform:uppercase}
+.chip .v{font-size:.7rem;font-weight:bold}
+.sp{flex:1}
+.tbtn{font-family:'Orbitron',monospace;font-size:.52rem;letter-spacing:1.5px;padding:5px 12px;border:1px solid rgba(0,200,255,.22);background:transparent;color:var(--teal);cursor:pointer;text-transform:uppercase;transition:all .18s;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}
+.tbtn:hover{background:rgba(0,212,255,.08);border-color:var(--teal)}
+.tbtn.on{background:var(--teal);color:#010b16;box-shadow:0 0 12px rgba(0,212,255,.35)}
+#status-dot{width:8px;height:8px;border-radius:50%;background:var(--dim);box-shadow:none;transition:all .3s;flex-shrink:0}
+#status-dot.active{background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+#lp{background:var(--panel);border-right:1px solid var(--b);display:flex;flex-direction:column;overflow:hidden}
+#cmd-section{padding:10px 10px;border-bottom:1px solid var(--b)}
+.section-title{font-size:.5rem;letter-spacing:3px;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+.cmd-btn{
+  width:100%;margin-bottom:4px;padding:8px 10px;
+  border:1px solid rgba(0,200,255,.15);background:rgba(0,212,255,.03);
+  color:var(--text);font-family:'Share Tech Mono',monospace;font-size:.62rem;
+  letter-spacing:.5px;cursor:pointer;text-align:left;transition:all .2s;
+  display:flex;align-items:center;gap:8px;
+}
+.cmd-btn:hover{border-color:rgba(0,212,255,.4);background:rgba(0,212,255,.07);color:#fff}
+.cmd-btn.active-state{border-color:var(--teal);background:rgba(0,212,255,.12);color:var(--teal);box-shadow:0 0 8px rgba(0,212,255,.12)}
+.cmd-btn:disabled{opacity:.3;cursor:not-allowed}
+.cmd-icon{font-size:.88rem;flex-shrink:0;width:18px;text-align:center}
+.cmd-label{flex:1}
+.cmd-status{font-size:.48rem;color:var(--dim);letter-spacing:1px}
+.cmd-btn.active-state .cmd-status{color:var(--green)}
+.phys-tag{font-size:.42rem;color:var(--purple);letter-spacing:.5px;display:block;margin-top:1px}
+#telem{padding:10px;overflow-y:auto;flex:1}
+.dr{display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid rgba(0,200,255,.04)}
+.dk{font-size:.56rem;color:var(--dim);letter-spacing:.5px}
+.dv{font-size:.66rem}
+.c{color:var(--teal)}.y{color:var(--yellow)}.g{color:var(--green)}.r{color:var(--orange)}
+/* AUTONOMOUS badge */
+.auto-badge{display:inline-block;font-size:.42rem;padding:1px 5px;background:rgba(176,96,255,.2);border:1px solid rgba(176,96,255,.4);color:var(--purple);letter-spacing:1.5px;margin-left:4px;border-radius:2px}
+#cx{position:relative;overflow:hidden;background:#010912}
+#cv{width:100%;height:100%;display:block}
+#mf{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-family:'Orbitron',monospace;font-size:1.1rem;font-weight:900;letter-spacing:5px;
+  padding:10px 30px;border:2px solid;pointer-events:none;opacity:0;
+  transition:opacity .4s;text-align:center;z-index:10}
+#idle-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:rgba(1,9,18,.7);backdrop-filter:blur(2px);z-index:5;pointer-events:none}
+#idle-overlay.hidden{display:none}
+.idle-msg{font-family:'Orbitron',monospace;font-size:.8rem;color:rgba(0,212,255,.4);letter-spacing:4px;text-align:center;line-height:2}
+.idle-sub{font-size:.6rem;color:var(--dim);letter-spacing:2px;margin-top:8px;text-align:center}
+#rp{background:var(--panel);border-left:1px solid var(--b);display:flex;flex-direction:column;overflow:hidden}
+#camwrap{position:relative;background:#000;border-bottom:1px solid var(--b)}
+#cc{width:100%;display:block}
+.chud{position:absolute;inset:0;pointer-events:none}
+.cor{position:absolute;width:9px;height:9px;border-color:var(--teal);border-style:solid;opacity:.5}
+.tl{top:3px;left:3px;border-width:1.5px 0 0 1.5px}.tr{top:3px;right:3px;border-width:1.5px 1.5px 0 0}
+.bl{bottom:3px;left:3px;border-width:0 0 1.5px 1.5px}.br{bottom:3px;right:3px;border-width:0 1.5px 1.5px 0}
+.clb{position:absolute;bottom:4px;left:6px;font-size:.44rem;color:rgba(0,212,255,.4);letter-spacing:1px}
+.crec{position:absolute;top:4px;right:6px;font-size:.44rem;color:var(--red);display:flex;align-items:center;gap:3px}
+.rdt{width:4px;height:4px;border-radius:50%;background:var(--red)}
+#sensors{padding:10px;overflow-y:auto;flex:1}
+.bar{margin:3px 0}
+.bk{font-size:.48rem;color:var(--dim);letter-spacing:1.5px;margin-bottom:1.5px}
+.bt{height:4px;background:rgba(0,212,255,.07);border-radius:2px;overflow:hidden;margin-bottom:1.5px}
+.bf{height:100%;border-radius:2px;transition:width .4s,background .4s}
+.bv{font-size:.6rem;text-align:right}
+.lvl{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(0,200,255,.06);margin-top:2px}
+.lvl-label{font-size:.48rem;color:var(--dim);letter-spacing:1.5px}
+.lvl-val{font-family:'Orbitron',monospace;font-size:.9rem;font-weight:900}
+#bot{grid-column:1/-1;background:#010c18;border-top:1px solid rgba(0,200,255,.1);display:flex;gap:1px}
+#cmd-input-area{width:270px;border-right:1px solid var(--b);padding:10px;display:flex;flex-direction:column;gap:7px}
+.ci-title{font-size:.5rem;letter-spacing:3px;text-transform:uppercase;color:var(--dim)}
+#user-input{
+  width:100%;background:rgba(0,212,255,.04);border:1px solid rgba(0,212,255,.2);
+  color:var(--teal);font-family:'Share Tech Mono',monospace;font-size:.68rem;
+  padding:7px;outline:none;resize:none;height:65px;letter-spacing:.5px;
+}
+#user-input:focus{border-color:rgba(0,212,255,.5);background:rgba(0,212,255,.06)}
+#user-input::placeholder{color:var(--dim);font-size:.6rem}
+#send-btn{
+  width:100%;font-family:'Orbitron',monospace;font-size:.55rem;letter-spacing:2px;
+  padding:7px;background:var(--teal);color:#010b16;border:none;cursor:pointer;
+  font-weight:700;transition:all .2s;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);
+}
+#send-btn:hover{background:#00ffe0;box-shadow:0 0 16px rgba(0,212,255,.4)}
+#send-btn:disabled{background:var(--dim);cursor:not-allowed}
+/* auto-engage button */
+#auto-btn{
+  width:100%;font-family:'Orbitron',monospace;font-size:.5rem;letter-spacing:1.5px;
+  padding:5px;background:rgba(176,96,255,.12);border:1px solid rgba(176,96,255,.4);color:var(--purple);
+  cursor:pointer;transition:all .2s;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);
+}
+#auto-btn.on{background:rgba(176,96,255,.3);box-shadow:0 0 10px rgba(176,96,255,.4)}
+#logbox{flex:1;overflow-y:auto;padding:8px 12px}
+.ll{font-size:.61rem;line-height:1.85;border-bottom:1px solid rgba(0,200,255,.03)}
+.li{color:var(--teal)}.lw{color:var(--yellow)}.lh{color:var(--orange)}.lo{color:var(--green)}.ld{color:var(--dim)}.lp{color:var(--purple)}.lu{color:#fff}
+#pred-area{width:215px;border-left:1px solid var(--b);padding:10px;display:flex;flex-direction:column;gap:3px}
+.lt{font-size:.48rem;letter-spacing:2px;text-transform:uppercase;color:var(--dim);margin-bottom:2px}
+#lstmcv{width:100%;height:52px;display:block}
+.ldr{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px solid rgba(0,200,255,.04)}
+.ldk{font-size:.54rem;color:var(--dim)}.ldv{font-size:.6rem}
+/* pollution % big display */
+#poll-pct{font-family:'Orbitron',monospace;font-size:1.8rem;font-weight:900;color:var(--green);text-shadow:0 0 14px currentColor;text-align:center;margin:2px 0}
+#poll-pct-label{font-size:.44rem;text-align:center;color:var(--dim);letter-spacing:2px}
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-thumb{background:rgba(0,212,255,.15);border-radius:2px}
+
+/* ─── YOLO PANEL ─── */
+#yolo-panel{width:220px;border-left:1px solid var(--b);padding:8px 10px;display:flex;flex-direction:column;gap:4px;overflow:hidden}
+.yolo-title{font-size:.5rem;letter-spacing:2.5px;text-transform:uppercase;color:var(--dim);display:flex;justify-content:space-between;align-items:center}
+.yolo-fps{font-family:'Orbitron',monospace;font-size:.65rem;color:var(--green);text-shadow:0 0 8px var(--green)}
+.yolo-det{display:flex;align-items:center;gap:5px;padding:2px 0;border-bottom:1px solid rgba(0,200,255,.05)}
+.yolo-cls{font-size:.5rem;letter-spacing:.5px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.yolo-conf-bar{width:55px;height:3px;background:rgba(0,212,255,.08);border-radius:2px;flex-shrink:0}
+.yolo-conf-fill{height:100%;border-radius:2px;transition:width .3s}
+.yolo-conf-val{font-size:.52rem;color:var(--dim);width:28px;text-align:right;flex-shrink:0}
+.yolo-status{font-size:.46rem;letter-spacing:1.5px;padding:2px 6px;border-radius:2px;text-align:center;margin-top:2px}
+.yolo-status.run{background:rgba(0,255,136,.1);border:1px solid rgba(0,255,136,.25);color:var(--green)}
+.yolo-status.idle{background:rgba(45,85,112,.15);border:1px solid rgba(45,85,112,.3);color:var(--dim)}
+/* Gazebo badge in topbar */
+.gz-chip{display:flex;align-items:center;gap:5px}
+.gz-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.gz-dot.ok{background:#00ff88;box-shadow:0 0 7px #00ff88;animation:pulse 2s infinite}
+.gz-dot.off{background:var(--dim)}
+/* YOLO bbox overlay — drawn on canvas, no DOM needed */
+/* ROS2 topic badge */
+.ros-badge{font-size:.4rem;padding:1px 4px;background:rgba(176,96,255,.15);border:1px solid rgba(176,96,255,.3);color:var(--purple);letter-spacing:1px;border-radius:2px;margin-left:3px}
+</style>
+</head>
+<body>
+<div id="app">
+
+<!-- TOPBAR -->
+<div id="tb">
+  <div class="logo">AMPH<b>I</b>BOT</div>
+  <div class="vs"></div>
+  <div id="status-dot"></div>
+  <div class="chip"><span class="k">STATUS</span><span class="v" id="status-lbl" style="color:var(--dim)">IDLE — AWAITING COMMAND</span></div>
+  <div class="vs"></div>
+  <div class="chip"><span class="k">MODE</span><span class="v c" id="mode-lbl">—</span></div>
+  <div class="vs"></div>
+  <div class="chip"><span class="k">PHYSICS</span><span class="v" id="phys-lbl" style="color:var(--purple)">—</span></div>
+  <div class="vs"></div>
+  <div class="gz-chip"><div class="gz-dot off" id="gz-dot"></div><div class="chip"><span class="k">GAZEBO</span><span class="v" id="gz-lbl" style="color:var(--dim);font-size:.6rem">OFFLINE</span></div></div>
+  <div class="vs"></div>
+  <div class="chip"><span class="k">YOLO</span><span class="v g" id="yolo-lbl" style="color:var(--dim)">IDLE</span></div>
+  <div class="vs"></div>
+  <div class="chip"><span class="k">STATE</span><span class="v" id="state-lbl" style="color:var(--dim)">STANDBY</span></div>
+  <div class="vs"></div>
+  <div class="chip"><span class="k">ENV</span><span class="v y" id="env-lbl">—</span></div>
+  <div class="vs"></div>
+  <div class="chip"><span class="k">T+</span><span class="v" id="tplus">00:00</span></div>
+  <div class="sp"></div>
+  <button class="tbtn on" id="b-run">▶ RUN</button>
+  <button class="tbtn" id="b-pause">⏸ PAUSE</button>
+  <button class="tbtn" id="b-abort">■ ABORT</button>
+  <button class="tbtn" id="b-results" onclick="openResults()" style="border-color:rgba(255,214,0,.6);color:#ffd600;font-weight:bold">📊 RESULTS</button>
+</div>
+
+<!-- LEFT — MISSION COMMANDS -->
+<div id="lp">
+  <div id="cmd-section">
+    <div class="section-title">// MISSION COMMANDS <span class="auto-badge">ROBOT AUTONOMOUS</span></div>
+
+    <button class="cmd-btn" id="cmd-launch" onclick="issueCommand('launch')">
+      <span class="cmd-icon">🛸</span>
+      <span class="cmd-label">LAUNCH<br>
+        <span style="font-size:.5rem;color:var(--dim)">Ascend to 20m altitude</span>
+        <span class="phys-tag">⚙ PX4 SITL · physics sim</span>
+      </span>
+      <span class="cmd-status" id="cs-launch">READY</span>
+    </button>
+
+    <button class="cmd-btn" id="cmd-survey" onclick="issueCommand('survey')">
+      <span class="cmd-icon">🔭</span>
+      <span class="cmd-label">HOVER & SCAN<br>
+        <span style="font-size:.5rem;color:var(--dim)">Camera + optical flow</span>
+        <span class="phys-tag">⚙ camera physics · optical flow</span>
+      </span>
+      <span class="cmd-status" id="cs-survey">READY</span>
+    </button>
+
+    <button class="cmd-btn" id="cmd-classify" onclick="issueCommand('classify')">
+      <span class="cmd-icon">🗺️</span>
+      <span class="cmd-label">CLASSIFY AREA<br>
+        <span style="font-size:.5rem;color:var(--dim)">SLAM geometry mapping</span>
+        <span class="phys-tag">⚙ SLAM geometry · robot perception</span>
+      </span>
+      <span class="cmd-status" id="cs-classify">READY</span>
+    </button>
+
+    <button class="cmd-btn" id="cmd-dive" onclick="issueCommand('dive')">
+      <span class="cmd-icon">🌊</span>
+      <span class="cmd-label">DIVE<br>
+        <span style="font-size:.5rem;color:var(--dim)">Buoyancy physics transition</span>
+        <span class="phys-tag">⚙ buoyancy physics · air→water</span>
+      </span>
+      <span class="cmd-status" id="cs-dive">READY</span>
+    </button>
+
+    <button class="cmd-btn" id="cmd-track" onclick="issueCommand('track')">
+      <span class="cmd-icon">🎯</span>
+      <span class="cmd-label">TRACK PLUME<br>
+        <span style="font-size:.5rem;color:var(--dim)">Nav2 path planning vs flow</span>
+        <span class="phys-tag">⚙ Nav2 path planning · gradient chase</span>
+      </span>
+      <span class="cmd-status" id="cs-track">READY</span>
+    </button>
+
+    <button class="cmd-btn" id="cmd-sample" onclick="issueCommand('sample')">
+      <span class="cmd-icon">🧪</span>
+      <span class="cmd-label">SAMPLE<br>
+        <span style="font-size:.5rem;color:var(--dim)">Depth PID control</span>
+        <span class="phys-tag">⚙ depth PID · buoyancy control</span>
+      </span>
+      <span class="cmd-status" id="cs-sample">READY</span>
+    </button>
+
+    <button class="cmd-btn" id="cmd-surface" onclick="issueCommand('surface')">
+      <span class="cmd-icon">⬆️</span>
+      <span class="cmd-label">SURFACE & RETURN<br>
+        <span style="font-size:.5rem;color:var(--dim)">Autonomous return to base</span>
+        <span class="phys-tag">⚙ autonomous return · waypoint nav</span>
+      </span>
+      <span class="cmd-status" id="cs-surface">READY</span>
+    </button>
+  </div>
+
+  <!-- TELEMETRY -->
+  <div id="telem">
+    <div class="section-title">// ROBOT TELEMETRY</div>
+    <div class="dr"><span class="dk">ALTITUDE</span><span class="dv c" id="t-alt">—</span></div>
+    <div class="dr"><span class="dk">DEPTH</span><span class="dv r" id="t-dep">—</span></div>
+    <div class="dr"><span class="dk">SPEED</span><span class="dv" id="t-spd">—</span></div>
+    <div class="dr"><span class="dk">BATTERY</span><span class="dv g" id="t-bat">—</span></div>
+    <div class="dr"><span class="dk">BUOYANCY</span><span class="dv c" id="t-buoy">—</span></div>
+    <div class="dr"><span class="dk">PROP</span><span class="dv g" id="t-prop">—</span></div>
+    <div class="dr"><span class="dk">WATER FLOW</span><span class="dv y" id="t-flow">—</span></div>
+    <div class="dr"><span class="dk">ROBOT VEL</span><span class="dv" id="t-rvel">—</span></div>
+    <div class="dr"><span class="dk">RELATIVE VEL</span><span class="dv c" id="t-relv">—</span></div>
+    <div style="border-top:1px solid rgba(0,212,255,.12);margin:4px 0;padding-top:4px">
+    <div class="section-title" style="margin-top:2px">// SPEED vs FLOW</div>
+    <div class="dr"><span class="dk">FLOW MAG</span><span class="dv y" id="t-wflow">—</span></div>
+    <div class="dr"><span class="dk">ROBOT SPD</span><span class="dv c" id="t-rspeed">—</span></div>
+    <div class="dr"><span class="dk">THRUST REQ</span><span class="dv r" id="t-thrust">—</span></div>
+    <div class="dr"><span class="dk">STRATEGY</span><span class="dv" style="color:var(--purple);font-size:.5rem" id="t-rstrat">—</span></div>
+    </div>
+    <div style="border-top:1px solid rgba(0,212,255,.12);margin:4px 0;padding-top:4px">
+    <div class="section-title" style="margin-top:2px">// CAMERA / YOLO</div>
+    <div class="dr"><span class="dk">IMGS CAPTURED</span><span class="dv g" id="t-camimgs">0</span></div>
+    <div class="dr"><span class="dk">DIST COVERED</span><span class="dv c" id="t-camdist">0.00m</span></div>
+    <div class="dr"><span class="dk">IMG RATE</span><span class="dv" style="color:var(--teal)" id="t-imgrate">—</span></div>
+    </div>
+    <div class="dr"><span class="dk">WASTE DIST</span><span class="dv" id="t-wdist">—</span></div>
+    <div class="dr"><span class="dk">PID THRUST</span><span class="dv g" id="t-pid">—</span></div>
+    <div class="dr"><span class="dk">SLAM NODES</span><span class="dv" id="t-slam">—</span></div>
+    <div class="dr"><span class="dk">READINGS</span><span class="dv g" id="t-reads">0</span></div>
+    <div class="dr"><span class="dk">SAMPLES</span><span class="dv g" id="t-samples">0</span></div>
+  </div>
+</div>
+
+<!-- CENTER WORLD -->
+<div id="cx">
+  <canvas id="cv"></canvas>
+  <div id="mf"></div>
+  <div id="idle-overlay">
+    <div class="idle-msg">AMPHIBOT v5 STANDING BY<br>
+      <span style="font-size:.65rem;color:rgba(0,212,255,.3)">▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬</span>
+    </div>
+    <div class="idle-sub">SELECT ENVIRONMENT → TYPE COMMAND OR CLICK MISSION BUTTON<br>ROBOT OPERATES AUTONOMOUSLY ONCE ENGAGED</div>
+  </div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div id="rp">
+  <div id="camwrap">
+    <canvas id="cc" width="268" height="175"></canvas>
+    <div class="chud">
+      <div class="cor tl"></div><div class="cor tr"></div>
+      <div class="cor bl"></div><div class="cor br"></div>
+    </div>
+    <div class="clb" id="cam-topic">/camera/image_raw</div>
+    <div class="crec"><div class="rdt" id="rec-dot" style="animation:none"></div> <span id="rec-lbl" style="color:var(--dim)">STANDBY</span></div>
+  </div>
+
+  <div id="sensors">
+    <div class="section-title">// SENSOR DATA</div>
+    <div class="bar"><div class="bk">FOAM COVERAGE</div><div class="bt"><div class="bf" id="b-foam" style="width:0%;background:var(--green)"></div></div><div class="bv" id="v-foam" style="color:var(--green)">—</div></div>
+    <div class="bar"><div class="bk">TURBIDITY</div><div class="bt"><div class="bf" id="b-turb" style="width:0%;background:var(--teal)"></div></div><div class="bv" id="v-turb" style="color:var(--teal)">—</div></div>
+    <div class="bar"><div class="bk">SENSOR CONFIDENCE</div><div class="bt"><div class="bf" id="b-conf" style="width:0%;background:var(--yellow)"></div></div><div class="bv" id="v-conf" style="color:var(--yellow)">—</div></div>
+    <div class="bar"><div class="bk">OPTICAL FLOW QUALITY</div><div class="bt"><div class="bf" id="b-flow-q" style="width:0%;background:var(--purple)"></div></div><div class="bv" id="v-flow-q" style="color:var(--purple)">—</div></div>
+    <div class="lvl">
+      <span class="lvl-label">POLLUTION LEVEL</span>
+      <span class="lvl-val" id="poll-badge" style="color:var(--dim)">—</span>
+    </div>
+    <div class="lvl">
+      <span class="lvl-label">SOURCE EST.</span>
+      <span style="font-size:.62rem;color:var(--orange)" id="src-lbl">SCANNING</span>
+    </div>
+    <div class="lvl">
+      <span class="lvl-label">WASTE DESTINATION</span>
+      <span style="font-size:.58rem;color:var(--yellow)" id="waste-dest">—</span>
+    </div>
+    <div class="lvl">
+      <span class="lvl-label">TRACE STATUS</span>
+      <span style="font-size:.58rem;color:var(--purple)" id="trace-status">INACTIVE</span>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM -->
+<div id="bot">
+  <div id="cmd-input-area">
+    <div class="ci-title">// OPERATOR COMMAND</div>
+    <div style="display:flex;gap:4px;margin-bottom:2px">
+      <button class="tbtn" data-env="river" onclick="setEnv('river',this)" style="font-size:.46rem;padding:3px 5px;flex:1">RIVER</button>
+      <button class="tbtn" data-env="lake"  onclick="setEnv('lake',this)"  style="font-size:.46rem;padding:3px 5px;flex:1">LAKE</button>
+      <button class="tbtn" data-env="dam"   onclick="setEnv('dam',this)"   style="font-size:.46rem;padding:3px 5px;flex:1">DAM</button>
+      <button class="tbtn" data-env="pool"  onclick="setEnv('pool',this)"  style="font-size:.46rem;padding:3px 5px;flex:1">POOL</button>
+      <button class="tbtn" data-env="micro" onclick="setEnv('micro',this)" style="font-size:.46rem;padding:3px 5px;flex:1">MICRO</button>
+    </div>
+    <textarea id="user-input" placeholder="Command robot…&#10;e.g. 'launch', 'hover and scan', 'classify', 'dive', 'track plume', 'sample', 'surface'"></textarea>
+    <button id="send-btn" onclick="handleUserInput()">SEND COMMAND ▶</button>
+    <button id="auto-btn" onclick="toggleAutoMission()">⚡ AUTO FULL MISSION</button>
+  </div>
+
+  <div id="logbox"></div>
+
+  <!-- PREDICTION & POLLUTION % -->
+  <div id="pred-area">
+    <div class="lt">// POLLUTION FORECAST</div>
+    <div id="poll-pct-label">PREDICTED POLLUTION %</div>
+    <div id="poll-pct">0.0%</div>
+    <canvas id="lstmcv" width="195" height="52"></canvas>
+    <div class="ldr"><span class="ldk">48H PRED</span><span class="ldv" id="l-pred" style="color:var(--dim)">—</span></div>
+    <div class="ldr"><span class="ldk">TREND</span><span class="ldv" id="l-trend" style="color:var(--dim)">—</span></div>
+    <div class="ldr"><span class="ldk">DISPERSION</span><span class="ldv" id="l-disp" style="color:var(--dim)">—</span></div>
+    <div class="ldr"><span class="ldk">VELOCITY Δ</span><span class="ldv" id="l-velrel" style="color:var(--dim)">—</span></div>
+    <div class="ldr"><span class="ldk">ALARM</span><span class="ldv" id="l-alarm" style="display:none;color:var(--orange);animation:pulse 1s infinite">⚠ HIGH IN 48H</span></div>
+  </div>
+
+  <!-- YOLO DETECTIONS PANEL -->
+  <div id="yolo-panel">
+    <div class="yolo-title">
+      <span>// YOLO v8 DETECTIONS <span class="ros-badge">ROS2</span></span>
+      <span class="yolo-fps" id="yolo-fps">0 FPS</span>
+    </div>
+    <div id="yolo-det-list">
+      <div style="color:var(--dim);font-size:.5rem;margin-top:8px;letter-spacing:1.5px">INFERENCE ENGINE STANDBY</div>
+    </div>
+    <div class="yolo-status idle" id="yolo-status-badge">■ MODEL NOT LOADED</div>
+    <div style="margin-top:4px;border-top:1px solid var(--b);padding-top:4px">
+      <div class="ldr"><span class="ldk" style="font-size:.44rem">GAZEBO WORLD</span><span class="ldv" id="gz-world" style="font-size:.52rem;color:var(--dim)">—</span></div>
+      <div class="ldr"><span class="ldk" style="font-size:.44rem">GRAVITY</span><span class="ldv" id="gz-grav" style="font-size:.52rem;color:var(--dim)">—</span></div>
+      <div class="ldr"><span class="ldk" style="font-size:.44rem">FLUID SIM</span><span class="ldv" id="gz-fluid" style="font-size:.52rem;color:var(--dim)">—</span></div>
+      <div class="ldr"><span class="ldk" style="font-size:.44rem">ROBOT SPAWNED</span><span class="ldv" id="gz-spawn" style="font-size:.52rem;color:var(--dim)">—</span></div>
+      <div class="ldr"><span class="ldk" style="font-size:.44rem">TOTAL DETECTIONS</span><span class="ldv" id="yolo-total" style="font-size:.6rem;font-family:'Orbitron',monospace;color:var(--teal)">0</span></div>
+    </div>
+  </div>
+</div>
+
+</div>
+<script>
+// ═══════════════════════════════════════════════════════════════
+// AMPHIBOT v5 — ROBOT-CENTRIC PHYSICS MISSION CONTROL
+// All phases labeled by physics/algorithm used
+// Robot autonomously tracks, traces, and reports pollution
+// Dynamic waste destination prediction via water velocity
+// ═══════════════════════════════════════════════════════════════
+
+// ─────────────────────────────────────────────────────────────
+//  YOLO v8 INFERENCE ENGINE (simulated)
+//  Detects: plastic_waste, oil_foam, chemical_plume,
+//           amphibot_uav, amphibot_usv, clear_water, sediment
+//  Publishes to: /yolo/detections  (ROS2 topic)
+//  Runs inference every ~120ms → ~8 FPS base
+// ─────────────────────────────────────────────────────────────
+const YOLO_CLASSES = [
+  { id:0, label:'plastic_waste',   color:'#ff6820', minPoll:.05 },
+  { id:1, label:'oil_foam',        color:'#ffd600', minPoll:.15 },
+  { id:2, label:'chemical_plume',  color:'#ff2d55', minPoll:.30 },
+  { id:3, label:'amphibot_uav',    color:'#00d4ff', minPoll:0   },
+  { id:4, label:'amphibot_usv',    color:'#00ff88', minPoll:0   },
+  { id:5, label:'clear_water',     color:'#60e8ff', minPoll:0   },
+  { id:6, label:'sediment',        color:'#b060ff', minPoll:.08 },
+];
+
+let yoloActive   = false;       // engine running?
+let yoloFPS      = 0;           // current inference FPS
+let yoloLastTime = 0;           // last inference timestamp
+let yoloInterval = 120;         // ms between inferences
+let yoloDetections = [];        // current frame detections [{cls,conf,x,y,w,h}]
+let yoloTotalDets  = 0;         // cumulative detection count
+let yoloFrameCount = 0;
+let yoloFpsTimer   = 0;
+
+// ─── REAL CAMERA / ROS2 DETECTION STATE ──────────────────────────────────
+// When ROS2 + YOLO node are running, the backend serves the real annotated
+// camera frame at /api/camera. We poll it and overlay real detections.
+let _realCamImg      = null;       // HTMLImageElement — latest real frame from ROS2
+let _realCamDets     = [];         // real detections from /yolo/detections via backend
+let _realCamFPS      = 0;
+let _realCamFrames   = 0;
+let _realCamTimer    = 0;
+let _realCamLastPoll = 0;
+let _realCamAvail    = false;      // true once at least one real frame received
+let _realCamPollMs   = 120;        // poll interval — matches yoloInterval
+
+// ─────────────────────────────────────────────────────────────
+//  ROBOT SPEED vs WATER FLOW INTELLIGENCE
+//  Each environment has different speed strategy:
+//  - River: robot must overcome 0.32m/s horizontal current (fight upstream)
+//  - Dam:   robot must overcome 0.75m/s vertical downflow (thrust up)
+//  - Lake:  near-still, robot uses low-speed grid pattern
+//  - Pool:  confined, slow precision movement
+//  - Micro: ultra-slow, Brownian compensation
+//
+//  IMAGE CAPTURE SYSTEM:
+//  Camera is inside the robot. Images captured based on distance traveled.
+//  At 1 m/s speed → 100 images per meter (every 1cm)
+//  Images feed into YOLO for garbage detection.
+// ─────────────────────────────────────────────────────────────
+// ENV_SPEED_PROFILE and ENVS are loaded dynamically from /api/env-profiles at startup.
+// These are mutable so they can be replaced once the fetch resolves.
+let ENV_SPEED_PROFILE = {
+  river: { baseSpeed:0.85, flowComp:1.4,  strategy:'UPSTREAM FIGHT',  desc:'Overcomes 0.32m/s current — extra thrust upstream', imgPerMeter:80,  yoloInterval:100 },
+  lake:  { baseSpeed:0.30, flowComp:1.0,  strategy:'GRID CRUISE',     desc:'Near-still — low-speed spiral scan pattern',        imgPerMeter:120, yoloInterval:80  },
+  dam:   { baseSpeed:0.95, flowComp:2.2,  strategy:'VERTICAL THRUST', desc:'Counters 0.75m/s downflow — high buoyancy thrust',  imgPerMeter:60,  yoloInterval:120 },
+  pool:  { baseSpeed:0.25, flowComp:1.0,  strategy:'PRECISION SLOW',  desc:'Confined 2m body — precision low-speed grid',       imgPerMeter:150, yoloInterval:70  },
+  micro: { baseSpeed:0.05, flowComp:1.0,  strategy:'MICRO HOVER',     desc:'Microscale — ultra-slow Brownian compensation',     imgPerMeter:200, yoloInterval:60  },
+};
+
+// Image capture state
+let camImagesTotal   = 0;   // total images captured this mission
+let camDistTraveled  = 0;   // distance traveled (meters, sim-scaled)
+let camLastBotX      = 0;   // last bot.x for distance delta
+let camLastBotY      = 0;   // last bot.y
+let camImgBuffer     = [];  // recent image capture events for YOLO [{t, x, y, conf, det}]
+let robotSpeedActual = 0;   // actual speed m/s (robot vs water relative)
+let waterFlowSpeed   = 0;   // current water flow speed magnitude m/s
+let robotThrustRequired = 0; // extra thrust needed to overcome flow
+
+// Gazebo world state
+const GAZEBO = {
+  online: false,
+  world: '—',
+  gravity: '—',
+  fluid: '—',
+  spawned: false,
+};
+
+function gazeboSpawn(env){
+  GAZEBO.online  = true;
+  GAZEBO.world   = `amphibot_${env}_world`;
+  GAZEBO.gravity = env==='micro'?'-9.81 m/s² (micro)':'-9.81 m/s²';
+  GAZEBO.fluid   = env==='dam'?'SPH vertical flow':env==='micro'?'Brownian+Stokes':'Navier-Stokes CFD';
+  GAZEBO.spawned = false;
+  updateGazeboUI();
+  log(`🌍 [Gazebo] Spawning world: ${GAZEBO.world}`,'lp');
+  log(`⚙ [Gazebo] Physics: ${GAZEBO.fluid} | g=${GAZEBO.gravity}`,'ld');
+  setTimeout(()=>{
+    GAZEBO.spawned=true;
+    updateGazeboUI();
+    log(`🤖 [Gazebo] AMPHIBOT robot model spawned → /robot_description loaded`,'lp');
+    log(`📡 [ROS2] /yolo/detections topic advertised — QoS: RELIABLE`,'lp');
+    yoloActivate();
+  },1200);
+}
+
+function gazeboOffline(){
+  GAZEBO.online=false; GAZEBO.world='—'; GAZEBO.gravity='—';
+  GAZEBO.fluid='—'; GAZEBO.spawned=false;
+  updateGazeboUI();
+  yoloDeactivate();
+}
+
+function updateGazeboUI(){
+  const dot=document.getElementById('gz-dot');
+  const lbl=document.getElementById('gz-lbl');
+  if(GAZEBO.online){
+    dot.className='gz-dot ok';
+    lbl.textContent='ONLINE'; lbl.style.color='var(--green)';
+  } else {
+    dot.className='gz-dot off';
+    lbl.textContent='OFFLINE'; lbl.style.color='var(--dim)';
+  }
+  document.getElementById('gz-world').textContent  = GAZEBO.world;
+  document.getElementById('gz-grav').textContent   = GAZEBO.gravity;
+  document.getElementById('gz-fluid').textContent  = GAZEBO.fluid;
+  document.getElementById('gz-spawn').textContent  = GAZEBO.spawned?'YES ✓':'NO';
+  document.getElementById('gz-spawn').style.color  = GAZEBO.spawned?'var(--green)':'var(--dim)';
+}
+
+// ─── BACKEND WEBSOCKET CONNECTION ────────────────────────────────────────
+// Connects to the Node.js backend WebSocket for live telemetry.
+// When ROS2 is running, the backend relays real sensor data.
+// When in sim mode, the backend relays its own simulation tick.
+// Either way, backend state supersedes the frontend simulation for
+// sensor variables (turbidity, foam, pollution%, battery, depth, etc.)
+let _ws = null;
+let _wsConnected = false;
+let _wsReconnectTimer = null;
+let _wsLastLogTs = -1;  // deduplicate log entries
+
+function wsConnect(){
+  if(_ws && (_ws.readyState===0||_ws.readyState===1)) return;
+  const proto = location.protocol==='https:'?'wss:':'ws:';
+  _ws = new WebSocket(`${proto}//${location.host}`);
+
+  _ws.onopen = () => {
+    _wsConnected = true;
+    clearTimeout(_wsReconnectTimer);
+    log('🔗 [WS] Connected to backend — live telemetry active','lo');
+    document.getElementById('status-dot').title='Backend WS connected';
+  };
+
+  _ws.onclose = () => {
+    _wsConnected = false;
+    log('⚠ [WS] Backend disconnected — retrying in 3s','lh');
+    _wsReconnectTimer = setTimeout(wsConnect, 3000);
+  };
+
+  _ws.onerror = () => { _ws.close(); };
+
+  _ws.onmessage = (evt) => {
+    try {
+      const msg = JSON.parse(evt.data);
+      if(msg.type === 'telemetry')       applyTelemetry(msg);
+      else if(msg.type === 'log_entry')  applyBackendLog(msg.entry);
+      else if(msg.type === 'log')        msg.entries?.forEach(applyBackendLog);
+      else if(msg.type === 'cmd_ack')    log(`✅ [CMD] ${msg.cmd} acknowledged (ROS2:${msg.ros2})`, 'lo');
+      else if(msg.type === 'ai_response') log(`🤖 [AI] ${msg.text}`, 'lp');
+      else if(msg.type === 'pong')       {}  // heartbeat, ignore
+    } catch(_){}
+  };
+}
+
+function applyBackendLog(entry){
+  if(!entry || entry.ts === _wsLastLogTs) return;
+  _wsLastLogTs = entry.ts;
+  const cls = entry.level==='warning'?'lh':entry.level==='error'?'lh':'ld';
+  log(`[SERVER] ${entry.msg}`, cls);
+}
+
+function applyTelemetry(t){
+  // Sensor values — backend is authoritative (real ROS2 or sim tick)
+  if(typeof t.turbidity === 'number')   turbidity    = t.turbidity;
+  if(typeof t.foam_cov  === 'number')   foamCov      = t.foam_cov;
+  if(typeof t.confidence=== 'number')   confidence   = t.confidence;
+  if(typeof t.pollution_pct==='number'){
+    pollutionPct = t.pollution_pct;
+    pollRatio    = pollutionPct / 100;
+    pollLevel    = t.poll_level || (pollutionPct>60?'HIGH':pollutionPct>25?'MEDIUM':'LOW');
+  }
+
+  // Robot physical state — sync from backend when ROS2 is live
+  if(t.ros2){
+    if(typeof t.altitude==='number') bot.altitude = t.altitude;
+    if(typeof t.depth   ==='number') bot.depth    = t.depth;
+    if(typeof t.speed   ==='number') bot.speed    = t.speed;
+    if(typeof t.battery ==='number') bot.battery  = t.battery;
+    if(typeof t.heading ==='number') bot.heading  = t.heading;
+    if(typeof t.roll    ==='number') bot.roll     = t.roll;
+    if(typeof t.pitch   ==='number') bot.pitch    = t.pitch;
+    if(Array.isArray(t.pos) && t.pos.length===3){
+      bot.x = t.pos[0]; // map ROS x to canvas x proxy
+    }
+    // Mode from ROS2 is authoritative
+    if(t.mode==='water'||t.mode==='air'||t.mode==='idle') bot.mode = t.mode;
+  }
+
+  // Trend / forecast from backend linear regression (don't recompute locally)
+  if(t.trend_estimate)  document.getElementById('l-trend') && (document.getElementById('l-trend').textContent = t.trend_estimate);
+  if(t.trend_direction) document.getElementById('l-dir')   && (document.getElementById('l-dir').textContent   = t.trend_direction);
+  if(t.alarm)           alarmOn = t.alarm;
+
+  // Readings/samples from backend (real counters when ROS2 live)
+  if(t.ros2){
+    if(typeof t.readings   ==='number') document.getElementById('t-reads')  && (document.getElementById('t-reads').textContent   = t.readings);
+    if(typeof t.samples    ==='number') document.getElementById('t-samples')&& (document.getElementById('t-samples').textContent  = t.samples);
+    if(typeof t.slam_nodes ==='number') document.getElementById('t-slam')   && (document.getElementById('t-slam').textContent     = t.slam_nodes);
+  }
+
+  // Sim time from Gazebo /clock
+  if(typeof t.sim_time==='number' && t.sim_time>0 && t.ros2)
+    document.getElementById('tplus') && (document.getElementById('tplus').textContent = formatTime(t.sim_time));
+}
+
+function formatTime(sec){
+  const s=Math.floor(sec), m=Math.floor(s/60);
+  return `${m.toString().padStart(2,'0')}:${(s%60).toString().padStart(2,'0')}`;
+}
+
+// Start WS connection immediately
+wsConnect();
+
+// ─────────────────────────────────────────────────────────────
+//  ROBOT SPEED INTELLIGENCE — compute adaptive speed vs water flow
+//  Returns: { robotSpeed, flowMag, thrust, relSpeed, imagesPerSec }
+// ─────────────────────────────────────────────────────────────
+function computeRobotSpeedProfile(){
+  if(!E||!envKey) return { robotSpeed:0, flowMag:0, thrust:0, relSpeed:0, imagesPerSec:0 };
+  const prof = ENV_SPEED_PROFILE[envKey] || ENV_SPEED_PROFILE.lake;
+  const flowMag = Math.sqrt(E.flow.vx**2 + E.flow.vy**2);
+
+  // Actual robot speed = base + flow compensation (robot must push harder in strong flows)
+  const robotSpeed = prof.baseSpeed + flowMag * prof.flowComp;
+
+  // Thrust required = base + flow resistance
+  const thrust = prof.baseSpeed + flowMag * (prof.flowComp - 1.0);
+
+  // Relative speed (robot speed relative to water) = robotSpeed - flowMag (in direction of motion)
+  const relSpeed = Math.max(0, robotSpeed - flowMag);
+
+  // Images per second = imgPerMeter * robot speed (m/s)
+  // At 1 m/s → imgPerMeter images per second
+  const imagesPerSec = prof.imgPerMeter * robotSpeed;
+
+  return { robotSpeed, flowMag, thrust, relSpeed, imagesPerSec };
+}
+
+// ─────────────────────────────────────────────────────────────
+//  IMAGE CAPTURE SYSTEM — camera inside robot captures frames
+//  based on distance traveled; feeds YOLO for garbage detection
+// ─────────────────────────────────────────────────────────────
+function updateImageCapture(dt){
+  if(!mission.active||!E||!yoloActive) return;
+  const prof = ENV_SPEED_PROFILE[envKey] || ENV_SPEED_PROFILE.lake;
+  const sp = computeRobotSpeedProfile();
+
+  waterFlowSpeed     = sp.flowMag;
+  robotSpeedActual   = sp.robotSpeed;
+  robotThrustRequired= sp.thrust;
+
+  // Update yoloInterval dynamically based on environment
+  yoloInterval = prof.yoloInterval;
+
+  // Distance traveled (canvas px → simulated meters, scale 1px≈0.02m)
+  const PX_TO_M = 0.02;
+  const {px, py} = botCanvasPos();
+  const dxPx = px - camLastBotX;
+  const dyPx = py - camLastBotY;
+  const distPx = Math.sqrt(dxPx*dxPx + dyPx*dyPx);
+  const distM  = distPx * PX_TO_M;
+  camDistTraveled += distM;
+  camLastBotX = px; camLastBotY = py;
+
+  // Images captured = imgPerMeter * distance traveled this tick
+  const newImgs = Math.floor(prof.imgPerMeter * distM);
+  if(newImgs > 0){
+    camImagesTotal += newImgs;
+    // Each batch of captured images = one YOLO input frame
+    // Store capture event
+    if(camImgBuffer.length < 500){
+      camImgBuffer.push({
+        t: +missionT.toFixed(1),
+        ph: mission.phase,
+        botX: +(px/cv.width*100).toFixed(1),
+        imgs: newImgs,
+        speed: +sp.robotSpeed.toFixed(3),
+        flow: +sp.flowMag.toFixed(3),
+        dist: +distM.toFixed(4),
+        poll: +pollutionPct.toFixed(1),
+      });
+    }
+    // Update telemetry display
+    document.getElementById('t-camimgs').textContent = camImagesTotal.toLocaleString();
+    document.getElementById('t-camdist').textContent = camDistTraveled.toFixed(2)+'m';
+    document.getElementById('t-imgrate').textContent = (prof.imgPerMeter * sp.robotSpeed).toFixed(0)+'/s';
+  }
+
+  // Update speed telemetry
+  document.getElementById('t-rspeed').textContent = sp.robotSpeed.toFixed(3)+' m/s';
+  document.getElementById('t-wflow').textContent  = sp.flowMag.toFixed(3)+' m/s';
+  document.getElementById('t-thrust').textContent = sp.thrust.toFixed(3)+' N·rel';
+  document.getElementById('t-rstrat').textContent = prof.strategy;
+}
+
+function yoloActivate(){
+  yoloActive=true;
+  // Reset image capture counters on activation
+  camImagesTotal=0; camDistTraveled=0;
+  camImgBuffer=[];
+  const {px,py}=botCanvasPos();
+  camLastBotX=px; camLastBotY=py;
+  document.getElementById('yolo-lbl').textContent='RUNNING';
+  document.getElementById('yolo-lbl').style.color='var(--green)';
+  document.getElementById('yolo-status-badge').className='yolo-status run';
+  document.getElementById('yolo-status-badge').textContent='▶ YOLOv8n-seg INFERENCE ACTIVE';
+  log(`🔍 [YOLO] YOLOv8n-seg loaded — classes: ${YOLO_CLASSES.length} | input: 640×640`,'lp');
+  log(`📡 [ROS2] Publishing to /yolo/detections @ ~8Hz`,'ld');
+  if(envKey){
+    const prof=ENV_SPEED_PROFILE[envKey];
+    const sp=computeRobotSpeedProfile();
+    log(`🤖 [SPEED] ${E.name}: robot=${sp.robotSpeed.toFixed(3)}m/s vs flow=${sp.flowMag.toFixed(3)}m/s | strategy: ${prof.strategy}`,'lp');
+    log(`📸 [CAMERA] ${prof.imgPerMeter} images/meter → ${(prof.imgPerMeter*sp.robotSpeed).toFixed(0)} imgs/sec at cruise speed`,'ld');
+  }
+}
+
+function yoloDeactivate(){
+  yoloActive=false; yoloDetections=[];
+  document.getElementById('yolo-lbl').textContent='IDLE';
+  document.getElementById('yolo-lbl').style.color='var(--dim)';
+  document.getElementById('yolo-status-badge').className='yolo-status idle';
+  document.getElementById('yolo-status-badge').textContent='■ MODEL NOT LOADED';
+  document.getElementById('yolo-det-list').innerHTML='<div style="color:var(--dim);font-size:.5rem;margin-top:8px;letter-spacing:1.5px">INFERENCE ENGINE STANDBY</div>';
+}
+
+// ─── REAL CAMERA POLLER ───────────────────────────────────────────────────
+// Polls /api/camera every _realCamPollMs ms.
+// When ROS2 + yolo_node are live, the backend serves the real annotated JPEG
+// frame from /yolo/annotated_image and real detections from /yolo/detections.
+// The result is stored in _realCamImg / _realCamDets and drawn by drawCam().
+async function pollRealCamera(nowMs){
+  if(!yoloActive) return;
+  if(nowMs - _realCamLastPoll < _realCamPollMs) return;
+  _realCamLastPoll = nowMs;
+
+  try {
+    const res  = await fetch('/api/camera');
+    if(!res.ok) return;
+    const data = await res.json();
+
+    // Real annotated frame from ROS2 /yolo/annotated_image (JPEG base64)
+    if(data.frame && data.frame.length > 50){
+      if(!_realCamImg) _realCamImg = new Image();
+      _realCamImg.src = data.frame;   // data:image/jpeg;base64,...
+      if(!_realCamAvail){
+        _realCamAvail = true;
+        log('📷 [CAMERA] Real ROS2 camera feed connected — displaying /yolo/annotated_image','lo');
+        document.getElementById('cam-topic').textContent='/yolo/annotated_image [LIVE]';
+      }
+
+      // FPS tracking
+      _realCamFrames++;
+      _realCamTimer += _realCamPollMs;
+      if(_realCamTimer >= 1000){
+        _realCamFPS = Math.round(_realCamFrames / (_realCamTimer/1000));
+        _realCamFrames = 0; _realCamTimer = 0;
+        document.getElementById('yolo-fps').textContent = _realCamFPS+' FPS';
+      }
+    }
+
+    // Real detections from /yolo/detections topic
+    if(Array.isArray(data.dets) && data.dets.length > 0){
+      _realCamDets = data.dets;  // [{label,type,severity,conf,bbox,pollution,...}]
+
+      // Merge into yoloDetections (convert to canvas-space bboxes for overlays)
+      const CW=cc.width, CH=cc.height;
+      const merged = data.dets.map((d,i)=>{
+        const [x1,y1,x2,y2] = d.bbox||[0,0,40,40];
+        // Real bboxes are in image pixel space — map to camera canvas size
+        const imgW=640, imgH=480;   // yolo_node default inference size
+        const sx=CW/imgW, sy=CH/imgH;
+        const cls = d.pollution ? (d.severity==='HIGH'?2:d.severity==='MEDIUM'?1:0) : 5;
+        return { cls, conf:d.conf, label:d.type||d.label,
+                 x:x1*sx, y:y1*sy, w:(x2-x1)*sx, h:(y2-y1)*sy,
+                 severity:d.severity, realDet:true };
+      });
+
+      yoloDetections = merged;
+      yoloTotalDets += merged.length;
+      document.getElementById('yolo-total').textContent = yoloTotalDets;
+
+      // Log real detection occasionally
+      if(merged.length>0 && Math.random()<.05){
+        const d=data.dets[0];
+        log(`📡 [ROS2→YOLO] ${d.type||d.label} | sev:${d.severity} | conf:${(d.conf*100).toFixed(0)}% | bbox:[${(d.bbox||[]).map(v=>v.toFixed(0)).join(',')}]`,'lp');
+      }
+
+      updateYOLOPanel();
+    }
+  } catch(_){ /* backend not reachable — fallback to simulation below */ }
+}
+
+// ─── YOLO INFERENCE (simulation fallback — used when ROS2 not running) ───
+function runYOLOInference(nowMs){
+  if(!yoloActive) return;
+  // If real camera is live, real detections come from pollRealCamera — skip sim
+  if(_realCamAvail) return;
+
+  if(nowMs-yoloLastTime < yoloInterval) return;
+  yoloLastTime = nowMs;
+  yoloFrameCount++;
+
+  // FPS counter (update every second)
+  yoloFpsTimer += yoloInterval;
+  if(yoloFpsTimer >= 1000){
+    yoloFPS = Math.round(yoloFrameCount / (yoloFpsTimer/1000));
+    yoloFrameCount=0; yoloFpsTimer=0;
+    document.getElementById('yolo-fps').textContent=yoloFPS+' FPS';
+  }
+
+  const W=cv.width, H=cv.height;
+  const {surfY}=layout();
+  const phase=mission.phase;
+  const isWater=bot.mode==='water'||bot.mode==='sampling';
+  const {px,py}=botCanvasPos();
+  const newDets=[];
+
+  // --- Detect waste particles ---
+  if(wasteParticles.length && pollRatio>.04){
+    const clusters=[];
+    wasteParticles.slice(0,40).forEach(w=>{
+      let placed=false;
+      for(const cl of clusters){
+        if(Math.abs(w.x-cl.cx)<80&&Math.abs(w.y-cl.cy)<60){
+          cl.points.push(w); cl.cx=(cl.cx+w.x)/2; cl.cy=(cl.cy+w.y)/2;
+          cl.totalConc+=w.conc; placed=true; break;
+        }
+      }
+      if(!placed&&clusters.length<4) clusters.push({cx:w.x,cy:w.y,points:[w],totalConc:w.conc});
+    });
+    clusters.forEach(cl=>{
+      if(cl.points.length<2) return;
+      let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+      cl.points.forEach(w=>{minX=Math.min(minX,w.x-w.r*2);minY=Math.min(minY,w.y-w.r*2);maxX=Math.max(maxX,w.x+w.r*2);maxY=Math.max(maxY,w.y+w.r*2);});
+      const conf=Math.min(0.98, 0.4+cl.totalConc*.4+pollRatio*.3);
+      let cls = pollRatio>.3?2:pollRatio>.15?1:0;
+      newDets.push({cls,conf,x:minX,y:minY,w:maxX-minX,h:maxY-minY,world:true});
+    });
+  }
+
+  // --- Detect robot body ---
+  if(mission.active||bot.trail.length>0){
+    const robotConf=0.92+Math.random()*.06;
+    const rCls=isWater?4:3;
+    newDets.push({cls:rCls,conf:robotConf,x:px-30,y:py-18,w:60,h:36,world:true});
+  }
+
+  // --- Detect sediment (classifying phase) ---
+  if(phase==='classifying'&&pollRatio>.08){
+    const sx=wasteSourceXY.x||W*.5;
+    const conf=Math.min(0.88,0.4+mission.progress*.5);
+    newDets.push({cls:6,conf,x:sx-40,y:surfY-20,w:80,h:40,world:true});
+  }
+
+  // --- Detect clear water (always, when no pollution) ---
+  if(pollRatio<.1&&mission.active){
+    newDets.push({cls:5,conf:0.72+Math.random()*.15,x:W*.2,y:surfY+5,w:W*.15,h:30,world:true});
+  }
+
+  yoloDetections=newDets;
+  yoloTotalDets+=newDets.length;
+  document.getElementById('yolo-total').textContent=yoloTotalDets;
+
+  if(newDets.length>0 && Math.random()<.04){
+    const d=newDets[0];
+    const cls=YOLO_CLASSES[d.cls];
+    log(`📡 /yolo/detections [sim] → ${cls.label} [conf:${d.conf.toFixed(2)}] bbox:[${d.x.toFixed(0)},${d.y.toFixed(0)},${d.w.toFixed(0)},${d.h.toFixed(0)}]`,'lp');
+  }
+
+  updateYOLOPanel();
+}
+
+function updateYOLOPanel(){
+  const list=document.getElementById('yolo-det-list');
+  if(yoloDetections.length===0){
+    list.innerHTML='<div style="color:var(--dim);font-size:.5rem;margin-top:4px;letter-spacing:1px">NO DETECTIONS THIS FRAME</div>';
+    return;
+  }
+  // Sort by confidence desc, show top 6
+  const sorted=[...yoloDetections].sort((a,b)=>b.conf-a.conf).slice(0,6);
+  list.innerHTML=sorted.map(d=>{
+    const pct=(d.conf*100).toFixed(0);
+    // Real detections have a .label string and .severity; sim detections have .cls index
+    let labelStr, color;
+    if(d.realDet){
+      // Color by severity
+      const sevColor={HIGH:'#ff2d55',MEDIUM:'#ffd600',LOW:'#00ff88'};
+      color = sevColor[d.severity]||'#00d4ff';
+      labelStr = (d.label||'unknown') + (d.severity ? ` [${d.severity}]` : '');
+    } else {
+      const cls=YOLO_CLASSES[d.cls]||YOLO_CLASSES[0];
+      color=cls.color; labelStr=cls.label;
+    }
+    return `<div class="yolo-det">
+      <div class="yolo-cls" style="color:${color}">${labelStr}</div>
+      <div class="yolo-conf-bar"><div class="yolo-conf-fill" style="width:${pct}%;background:${color}"></div></div>
+      <div class="yolo-conf-val">${pct}%</div>
+    </div>`;
+  }).join('');
+}
+
+// ─── DRAW YOLO BBOXES ON MAIN CANVAS ───
+function drawYOLOBoxes(){
+  if(!yoloActive||yoloDetections.length===0) return;
+  const now=performance.now();
+
+  yoloDetections.forEach((d,i)=>{
+    const cls=YOLO_CLASSES[d.cls];
+    const col=cls.color;
+    const flash=0.6+0.4*Math.sin(now*.008+i); // animate alpha
+
+    // Bounding box
+    ctx.save();
+    ctx.strokeStyle=col;
+    ctx.lineWidth=1.5;
+    ctx.globalAlpha=flash*.85;
+    ctx.shadowColor=col; ctx.shadowBlur=6;
+    ctx.strokeRect(d.x,d.y,d.w,d.h);
+    ctx.shadowBlur=0;
+
+    // Corner ticks (YOLO style)
+    const tk=10;
+    [[d.x,d.y],[d.x+d.w,d.y],[d.x,d.y+d.h],[d.x+d.w,d.y+d.h]].forEach(([cx,cy],ci)=>{
+      const sx=ci%2===0?1:-1, sy=ci<2?1:-1;
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+sx*tk,cy); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx,cy+sy*tk); ctx.stroke();
+    });
+
+    // Label background + text
+    ctx.globalAlpha=flash*.9;
+    const label=`${cls.label} ${(d.conf*100).toFixed(0)}%`;
+    ctx.font='bold 8px Share Tech Mono';
+    const tw=ctx.measureText(label).width+6;
+    ctx.fillStyle=col+'33'; ctx.fillRect(d.x,d.y-14,tw,14);
+    ctx.strokeRect(d.x,d.y-14,tw,14);
+    ctx.fillStyle=col; ctx.fillText(label,d.x+3,d.y-4);
+
+    ctx.restore();
+  });
+}
+
+// ─── DRAW YOLO BBOXES ON CAMERA CANVAS ───
+function drawYOLOCamBoxes(){
+  if(!yoloActive||yoloDetections.length===0) return;
+  const CW=cc.width, CH=cc.height;
+  const W=cv.width||1, H=cv.height||1;
+  const now=performance.now();
+
+  // Project world coords → camera canvas coords
+  yoloDetections.forEach((d,i)=>{
+    const cls=YOLO_CLASSES[d.cls];
+    const col=cls.color;
+    // Scale bbox from world canvas to camera canvas
+    const cx=d.x/W*CW, cy=d.y/H*CH;
+    const cw=d.w/W*CW, ch=d.h/H*CH;
+    // Clamp
+    const rx=Math.max(2,Math.min(CW-3,cx));
+    const ry=Math.max(2,Math.min(CH-3,cy));
+    const rw=Math.min(cw, CW-rx-1);
+    const rh=Math.min(ch, CH-ry-1);
+    if(rw<4||rh<4) return;
+    const flash=0.55+0.45*Math.sin(now*.009+i*1.3);
+
+    ccx.save();
+    ccx.strokeStyle=col; ccx.lineWidth=1.2; ccx.globalAlpha=flash*.8;
+    ccx.shadowColor=col; ccx.shadowBlur=4;
+    ccx.strokeRect(rx,ry,rw,rh);
+    ccx.shadowBlur=0;
+
+    // Mini label
+    ccx.font='bold 6px Share Tech Mono';
+    ccx.fillStyle=col+'44'; ccx.fillRect(rx,ry,rw,10);
+    ccx.fillStyle=col;
+    const shortLabel=cls.label.split('_').map(s=>s[0].toUpperCase()).join('');
+    ccx.fillText(`${shortLabel} ${(d.conf*100).toFixed(0)}%`,rx+2,ry+8);
+    ccx.restore();
+  });
+}
+
+
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const cc  = document.getElementById('cc');
+const ccx = cc.getContext('2d');
+
+function resize(){
+  const r = document.getElementById('cx').getBoundingClientRect();
+  cv.width = r.width; cv.height = r.height;
+}
+resize(); window.addEventListener('resize', resize);
+
+// ─── ENVIRONMENTS — populated from /api/env-profiles ───
+let ENVS = {
+  river:{ name:'RIVER',  flow:{vx:.32,vy:.01,turb:.12}, density:1000, waterDepth:4.5,  sampleDepth:2.5,  waterColor:'#0d3d72', plumes:[{rx:.68,r:100,s:.95},{rx:.82,r:65,s:.72}], desc:'Strong 0.32m/s current — Nav2 fights upstream to source' },
+  lake:{  name:'LAKE',   flow:{vx:.01,vy:.005,turb:.02},density:998,  waterDepth:8.0,  sampleDepth:5.0,  waterColor:'#0a2e52', plumes:[{rx:.52,r:120,s:.82}],                    desc:'Near-still 8m deep — SLAM spiral survey + depth columns' },
+  dam:{   name:'DAM',    flow:{vx:.0, vy:.75, turb:.2}, density:1002, waterDepth:30.0, sampleDepth:12.0, waterColor:'#071e36', plumes:[{rx:.50,r:80,s:.9}],                       desc:'0.75m/s vertical downflow — depth PID thrust compensation' },
+  pool:{  name:'POOL',   flow:{vx:.01,vy:.01, turb:.01},density:1000, waterDepth:2.0,  sampleDepth:1.5,  waterColor:'#0a3460', plumes:[{rx:.50,r:60,s:.75}],                    desc:'Confined 2m — grid SLAM scan, buoyancy precision' },
+  micro:{ name:'MICRO',  flow:{vx:.0, vy:.0,  turb:.002},density:1000,waterDepth:.05,  sampleDepth:.03,  waterColor:'#0b2040', plumes:[{rx:.50,r:25,s:.92}],                    desc:'Micro body — optical flow hover, precision sampling' },
+};
+
+// ─── BOT STATE ───
+let envKey=null, E=null;
+const bot={
+  x:0, altitude:0, depth:0,
+  vx:0, vy:0, mode:'idle',
+  propFolded:false, propAngle:0,
+  battery:100, speed:0,
+  buoyForce:0, dragCd:.47,
+  trail:[], readings:0, samples:0,
+  sourceEst:null,
+  // PID state
+  pid:{integral:0, prevErr:0},
+  // SLAM
+  slamNodes:0,
+  // Autonomous targeting
+  targetWaste:null, // {x,y} in canvas coords
+  autonomousMode:false,
+};
+
+// ─── WASTE PARTICLES (moving with water) ───
+let wasteParticles=[];
+
+function buildWasteParticles(){
+  if(!E) return [];
+  const {W,H,surfY}=layout();
+  const out=[];
+  E.plumes.forEach(p=>{
+    for(let i=0;i<25;i++){
+      out.push({
+        x: p.rx*W + (Math.random()-.5)*p.r*1.6,
+        y: surfY + 5 + Math.random()*Math.min(30,H-surfY-20),
+        vx: E.flow.vx*(0.8+Math.random()*.4) + (Math.random()-.5)*.04,
+        vy: E.flow.vy*(0.8+Math.random()*.4) + (Math.random()-.5)*.02,
+        r: 2.5+Math.random()*6,
+        a: .35+Math.random()*.55,
+        phase: Math.random()*Math.PI*2,
+        conc: 0.5+Math.random()*.5, // local concentration 0-1
+      });
+    }
+  });
+  return out;
+}
+
+// ─── MISSION STATE ───
+let mission={active:false,phase:'idle',progress:0,duration:0,elapsed:0,target:{}};
+let autoQueue=[]; // for full auto mission
+let simT=0,missionT=0,running=false,lastTs=null;
+let pollRatio=0,turbidity=.2,foamCov=0,confidence=0,pollLevel='LOW';
+let pollutionPct=0; // 0..100%
+let foam=[];
+const turbHist=[];
+const lstmPts=[];
+for(let i=0;i<20;i++){const v=.12+Math.random()*.08;turbHist.push(v);lstmPts.push(v);}
+let alarmOn=false;
+
+// Waste destination prediction
+let wasteDest={x:0,y:0,confidence:0}; // predicted future position of waste centroid
+let wasteSourceXY={x:0,y:0};
+let traceActive=false;
+let dispersionRate=0;
+
+// ─── PHASE CONFIG — PHYSICS LABELED ───
+const CMD_MAP=[
+  {words:['launch','fly','takeoff','take off','ascend','altitude','air','up','start'],phase:'launching'},
+  {words:['hover','scan','aerial','search','survey','look','detect','inspect','optical'],phase:'surveying'},
+  {words:['classify','slam','map','geometry','area','region','identify'],phase:'classifying'},
+  {words:['dive','water','underwater','sub','submerge','transition','buoyancy'],phase:'diving'},
+  {words:['track','upstream','plume','follow','gradient','source','hunt','chase','nav'],phase:'tracking'},
+  {words:['sample','measure','collect','pid','depth','probe'],phase:'sampling'},
+  {words:['surface','return','come back','emerge','exit water','done','complete','autonomous return'],phase:'surfacing'},
+];
+
+const PHASE_CONFIG={
+  launching:  {label:'PX4 SITL — PHYSICS SIM',          physLabel:'PX4 SITL · PHYSICS SIM',         duration:8,  targetAlt:20, targetDep:0,   reqMode:['idle','air','water'],             color:'#00d4ff'},
+  surveying:  {label:'CAMERA PHYSICS + OPTICAL FLOW',    physLabel:'CAMERA PHYSICS · OPTICAL FLOW',  duration:14, targetAlt:20, targetDep:0,   reqMode:['air','launching'],               color:'#00d4ff'},
+  classifying:{label:'SLAM GEOMETRY — ROBOT PERCEPTION', physLabel:'SLAM GEOMETRY · ROBOT PERCEPTION',duration:12,targetAlt:18, targetDep:0,   reqMode:['air','surveying','launching'],   color:'#b060ff'},
+  diving:     {label:'BUOYANCY PHYSICS TRANSITION',      physLabel:'BUOYANCY PHYSICS · AIR→WATER',   duration:14, targetAlt:0,  targetDep:null, reqMode:['air','classifying','surveying','launching'], color:'#ff6820'},
+  tracking:   {label:'NAV2 PATH PLANNING — PLUME',       physLabel:'NAV2 PATH PLANNING · PLUME CHASE',duration:18,targetAlt:2,  targetDep:null, reqMode:['air','water','diving','classifying'], color:'#b060ff'},
+  sampling:   {label:'DEPTH PID CONTROL',                physLabel:'DEPTH PID · BUOYANCY CTRL',      duration:12, targetAlt:0,  targetDep:null, reqMode:['water','diving','tracking'],     color:'#ffd600'},
+  surfacing:  {label:'AUTONOMOUS RETURN — WAYPOINT NAV', physLabel:'AUTONOMOUS RETURN · WAYPOINT NAV',duration:10,targetAlt:15, targetDep:0,   reqMode:['water','sampling','diving','tracking'],color:'#00ff88'},
+};
+
+// ─── ENV SETTER ───
+function setEnv(key,btn){
+  envKey=key; E=ENVS[key];
+  const W=cv.width;
+  bot.x=W*.1; bot.altitude=0; bot.depth=0;
+  bot.vx=0; bot.vy=0; bot.mode='idle';
+  bot.propFolded=false; bot.battery=100;
+  bot.trail=[]; bot.readings=0; bot.samples=0;
+  bot.sourceEst=null; bot.targetWaste=null; bot.autonomousMode=false;
+  bot.pid={integral:0,prevErr:0}; bot.slamNodes=0;
+  foam=buildFoam();
+  wasteParticles=buildWasteParticles();
+  wasteDest={x:W*.7,y:0,confidence:0};
+  wasteSourceXY={x:E.plumes[0].rx*W,y:0};
+  traceActive=false; dispersionRate=0;
+  mission={active:false,phase:'idle',progress:0,duration:0,elapsed:0,target:{}};
+  autoQueue=[];
+  running=false;
+  simT=0; missionT=0; lastTs=null;
+  pollRatio=0; turbidity=.2; foamCov=0; confidence=0; pollLevel='LOW'; pollutionPct=0;
+  alarmOn=false;
+  // Reset image capture and speed state
+  camImagesTotal=0; camDistTraveled=0; camImgBuffer=[];
+  robotSpeedActual=0; waterFlowSpeed=0; robotThrustRequired=0;
+  const botStart=botCanvasPos();
+  camLastBotX=botStart.px||0; camLastBotY=botStart.py||0;
+
+  document.querySelectorAll('[data-env]').forEach(b=>b.classList.toggle('on',b.dataset.env===key));
+  document.getElementById('env-lbl').textContent=E.name;
+  document.getElementById('idle-overlay').classList.remove('hidden');
+  document.getElementById('status-dot').className='';
+  document.getElementById('status-lbl').textContent=`${E.name} LOADED — ISSUE A COMMAND`;
+  document.getElementById('status-lbl').style.color='var(--yellow)';
+  resetCmdButtons();
+
+  log(`🌍 ENV: ${E.name}`,'lo');
+  log(`📋 ${E.desc}`,'ld');
+  log(`🌊 Flow: vx=${E.flow.vx.toFixed(3)} vy=${E.flow.vy.toFixed(3)} m/s | Depth: ${E.waterDepth}m`,'ld');
+  log(`⚡ Waste particles initialized — tracking water velocity vector`,'lp');
+
+  // Gazebo world spawn
+  gazeboOffline();
+  setTimeout(()=>gazeboSpawn(key), 400);
+}
+
+function buildFoam(){
+  if(!E) return [];
+  const W=cv.width,{surfY}=layout();
+  const out=[];
+  E.plumes.forEach(p=>{
+    for(let i=0;i<35;i++){
+      out.push({
+        x:p.rx*W+(Math.random()-.5)*p.r*1.8,
+        y:surfY+(Math.random()-.5)*p.r*.5,
+        r:2+Math.random()*7,a:.3+Math.random()*.5,
+        vx:(Math.random()-.5)*.12,phase:Math.random()*Math.PI*2,
+      });
+    }
+  });
+  return out;
+}
+
+// ─── PID CONTROLLER ───
+function pidControl(target,current,dt,kp=2.2,ki=0.15,kd=0.8){
+  const err=target-current;
+  bot.pid.integral+=err*dt;
+  bot.pid.integral=Math.max(-2,Math.min(2,bot.pid.integral));
+  const deriv=(err-bot.pid.prevErr)/Math.max(dt,.001);
+  bot.pid.prevErr=err;
+  return kp*err+ki*bot.pid.integral+kd*deriv;
+}
+
+// ─── AUTO MISSION ───
+function toggleAutoMission(){
+  if(!envKey){log('⚠ Select environment first','lh');return;}
+  const btn=document.getElementById('auto-btn');
+  if(autoQueue.length>0){autoQueue=[];btn.classList.remove('on');log('⚡ AUTO MISSION CANCELLED','lh');return;}
+  autoQueue=['launching','surveying','classifying','diving','tracking','sampling','surfacing'];
+  btn.classList.add('on');
+  log('⚡ ROBOT FULL AUTO MISSION ENGAGED — robot will execute all phases autonomously','lp');
+  log('🤖 Phase sequence: launch → hover/scan → SLAM classify → dive → Nav2 track → PID sample → autonomous return','ld');
+  if(!mission.active) advanceAutoQueue();
+}
+
+function advanceAutoQueue(){
+  if(autoQueue.length===0){
+    document.getElementById('auto-btn').classList.remove('on');
+    log('⚡ AUTO MISSION COMPLETE','lo');
+    return;
+  }
+  const next=autoQueue.shift();
+  startPhase(next);
+}
+
+// ─── COMMAND PARSING ───
+function parseCommand(text){
+  const t=text.toLowerCase().trim();
+  for(const map of CMD_MAP){if(map.words.some(w=>t.includes(w)))return map.phase;}
+  return null;
+}
+
+function handleUserInput(){
+  const inp=document.getElementById('user-input');
+  const text=inp.value.trim();
+  if(!text)return;
+  if(!envKey){log('⚠ Select environment first','lh');return;}
+  log(`👤 OPERATOR: "${text}"`,'lu');
+  inp.value='';
+  const phase=parseCommand(text);
+  if(phase)startPhase(phase);
+  else log(`❌ Try: launch, hover, classify, dive, track, sample, surface`,'lh');
+}
+
+function issueCommand(cmd){
+  if(!envKey){log('⚠ Select environment first.','lh');return;}
+  const pm={launch:'launching',survey:'surveying',classify:'classifying',dive:'diving',track:'tracking',sample:'sampling',surface:'surfacing'};
+  startPhase(pm[cmd]);
+}
+
+// ─── START PHASE ───
+function startPhase(phase){
+  const cfg=PHASE_CONFIG[phase];
+  if(!cfg){log(`❌ Unknown phase: ${phase}`,'lh');return;}
+  const currentMode=bot.mode.replace('transition_down','air').replace('transition_up','water');
+  const allowed=cfg.reqMode;
+  const ok=allowed.some(m=>currentMode.includes(m)||bot.mode===m||m==='idle');
+  if(!ok){log(`⚠ Cannot ${phase} — robot in ${bot.mode.toUpperCase()}. Required: ${allowed.join(' or ')}`,'lh');return;}
+
+  const tDep=cfg.targetDep!==null?cfg.targetDep:E?.sampleDepth||2;
+  mission={active:true,phase,progress:0,duration:cfg.duration,elapsed:0,target:{alt:cfg.targetAlt,dep:tDep}};
+  running=true;
+
+  document.getElementById('idle-overlay').classList.add('hidden');
+  document.getElementById('status-dot').className='active';
+  document.getElementById('status-lbl').textContent=cfg.label;
+  document.getElementById('status-lbl').style.color=cfg.color;
+  document.getElementById('state-lbl').textContent=phase.toUpperCase();
+  document.getElementById('phys-lbl').textContent=cfg.physLabel;
+  document.getElementById('phys-lbl').style.color=cfg.color;
+
+  resetCmdButtons();
+  const btnMap={launching:'launch',surveying:'survey',classifying:'classify',diving:'dive',tracking:'track',sampling:'sample',surfacing:'surface'};
+  const bk=btnMap[phase];
+  if(bk){
+    document.getElementById('cmd-'+bk).classList.add('active-state');
+    document.getElementById('cs-'+bk).textContent='RUNNING';
+  }
+
+  flashMode(cfg.physLabel,cfg.color);
+  log(`▶ ${cfg.label}`,'li');
+
+  if(phase==='launching')   log(`🚀 PX4 SITL — quadrotor physics sim engaging thrust model → ${cfg.targetAlt}m`,'li');
+  if(phase==='surveying')   log(`📡 Camera physics: focal length 3.6mm, optical flow ORB-SLAM2 active`,'li');
+  if(phase==='classifying') log(`🗺️ SLAM geometry: LiDAR point cloud → occupancy grid → pollution zone classification`,'lp');
+  if(phase==='diving')      log(`⚙ Buoyancy physics: ρ=${E?.density}kg/m³, V_robot=0.008m³ → F_b=${(E?.density*9.81*.008).toFixed(1)}N`,'lw');
+  if(phase==='tracking')    log(`🎯 Nav2 DWB planner: cost map active, moving against vx=${E?.flow.vx.toFixed(3)}m/s current`,'lp');
+  if(phase==='sampling')    log(`🧪 Depth PID: Kp=2.2 Ki=0.15 Kd=0.8 — holding at ${tDep.toFixed(2)}m depth`,'y');
+  if(phase==='surfacing')   log(`⬆ Autonomous return: waypoint nav to launch point → motor extend → hover`,'lo');
+  // Speed vs water flow intelligence log
+  if(envKey&&yoloActive){
+    const sp=computeRobotSpeedProfile();
+    const prof=ENV_SPEED_PROFILE[envKey];
+    log(`🚤 [SPEED/${E?.name}] robot=${sp.robotSpeed.toFixed(3)}m/s | flow=${sp.flowMag.toFixed(3)}m/s | thrust=${sp.thrust.toFixed(3)}N | ${prof.strategy}`,'lp');
+    log(`📸 [CAMERA] ${prof.imgPerMeter}img/m × ${sp.robotSpeed.toFixed(2)}m/s = ${sp.imagesPerSec.toFixed(0)}imgs/s → YOLO`,'ld');
+  }
+  // YOLO topic announcements per phase
+  const yoloTopicMap={launching:'/yolo/detections → amphibot_uav',surveying:'/yolo/detections → oil_foam, plastic_waste',classifying:'/yolo/detections → sediment, chemical_plume',diving:'/yolo/detections → amphibot_usv',tracking:'/yolo/detections → plastic_waste [high-conf]',sampling:'/yolo/detections → chemical_plume',surfacing:'/yolo/detections → clear_water'};
+  if(yoloTopicMap[phase]&&yoloActive) log(`🔍 [YOLO/ROS2] ${yoloTopicMap[phase]}`,'lp');
+
+  document.getElementById('rec-dot').style.animation='pulse 1s infinite';
+  document.getElementById('rec-lbl').textContent='REC';
+  document.getElementById('rec-lbl').style.color='var(--red)';
+
+  // camera topic label
+  const camTopics={launching:'/mavros/image_raw',surveying:'/camera/optical_flow',classifying:'/slam/pointcloud',diving:'/depth_cam/image',tracking:'/sonar/scan',sampling:'/water_sensor/data',surfacing:'/camera/return_nav'};
+  document.getElementById('cam-topic').textContent=camTopics[phase]||'/camera/image_raw';
+}
+
+function resetCmdButtons(){
+  ['launch','survey','classify','dive','track','sample','surface'].forEach(k=>{
+    const el=document.getElementById('cmd-'+k);
+    if(el) el.classList.remove('active-state');
+    const cs=document.getElementById('cs-'+k);
+    if(cs) cs.textContent='READY';
+  });
+}
+
+function completeMission(){
+  const prev=mission.phase;
+  mission.active=false;
+  running=false;
+  document.getElementById('status-dot').className='';
+  document.getElementById('status-lbl').textContent='PHASE COMPLETE — ROBOT AWAITING NEXT COMMAND';
+  document.getElementById('status-lbl').style.color='var(--green)';
+  document.getElementById('rec-dot').style.animation='none';
+  document.getElementById('rec-lbl').textContent='STANDBY';
+  document.getElementById('rec-lbl').style.color='var(--dim)';
+  resetCmdButtons();
+  log(`✅ ${prev.toUpperCase()} complete.`,'lo');
+
+  // Report on completion
+  if(prev==='classifying'){
+    log(`📊 SLAM: ${bot.slamNodes} nodes mapped, pollution zones identified`,'lp');
+    log(`📍 Waste centroid: (${(wasteSourceXY.x/cv.width*100).toFixed(0)}% x) | Dispersion: ${(dispersionRate*100).toFixed(1)}%/hr`,'ld');
+  }
+  if(prev==='sampling'){
+    log(`🧪 SAMPLE COMPLETE: ${bot.samples} samples taken, pollution conc. ${pollutionPct.toFixed(1)}%`,'lo');
+    log(`📡 Transmitting sample data to base station...`,'ld');
+    traceActive=true;
+    document.getElementById('trace-status').textContent='ACTIVE — TRACKING';
+    document.getElementById('trace-status').style.color='var(--green)';
+  }
+  if(prev==='surfacing'){
+    log(`🏠 ROBOT RETURNED TO BASE. Mission data transmitted.`,'lo');
+    log(`📊 Total readings: ${bot.readings} | Samples: ${bot.samples} | Pollution: ${pollutionPct.toFixed(1)}%`,'ld');
+    const sp=computeRobotSpeedProfile();
+    log(`🚤 Speed summary: robot=${sp.robotSpeed.toFixed(3)}m/s | flow=${sp.flowMag.toFixed(3)}m/s | strategy: ${envKey?(ENV_SPEED_PROFILE[envKey]||{}).strategy||'—':'—'}`,'lp');
+    log(`📸 Images captured: ${camImagesTotal.toLocaleString()} over ${camDistTraveled.toFixed(2)}m — avg ${camDistTraveled>0?(camImagesTotal/camDistTraveled).toFixed(0):'0'} imgs/m`,'lo');
+  }
+
+  if(autoQueue.length>0) setTimeout(advanceAutoQueue,800);
+  recPhase(prev);
+}
+
+// ─── LAYOUT ───
+function layout(){
+  const W=cv.width,H=cv.height;
+  const surfY=H*.40;
+  const pma=surfY/22;
+  const pmw=(H-surfY)/Math.max(E?.waterDepth||5,1);
+  return{W,H,surfY,pma,pmw};
+}
+
+function botCanvasPos(){
+  const{surfY,pma,pmw}=layout();
+  const px=bot.x;
+  let py;
+  if(bot.mode==='air'||bot.mode==='launching') py=surfY-bot.altitude*pma;
+  else if(bot.mode==='water'||bot.mode==='sampling') py=surfY+bot.depth*pmw;
+  else if(bot.mode==='transition_down') py=surfY+(bot.depth-bot.altitude*.3)*pmw*.5;
+  else if(bot.mode==='transition_up') py=surfY-(bot.altitude*pma*.5);
+  else py=surfY;
+  return{px,py};
+}
+
+// ─── UPDATE ───
+function update(dt){
+  if(!mission.active||!E)return;
+  missionT+=dt;
+  mission.elapsed+=dt;
+  mission.progress=Math.min(1,mission.elapsed/mission.duration);
+
+  const{phase,target}=mission;
+  const W=cv.width;
+  const{surfY,pma,pmw}=layout();
+  const fcx=-E.flow.vx;
+
+  // ── LAUNCHING (PX4 SITL physics sim) ──
+  if(phase==='launching'){
+    bot.mode='air'; bot.propFolded=false; bot.dragCd=.47; bot.buoyForce=0;
+    bot.altitude+=(target.alt-bot.altitude)*dt*1.8;
+    bot.x+=(.5+fcx*.1)*dt*18;
+    bot.speed=.5;
+    document.getElementById('mode-lbl').textContent='UAV-PX4';
+    document.getElementById('mode-lbl').style.color='var(--teal)';
+  }
+
+  // ── SURVEYING (camera physics + optical flow) ──
+  else if(phase==='surveying'){
+    bot.mode='air';
+    bot.altitude+=(target.alt-bot.altitude)*dt*1.2;
+    bot.vx=Math.sin(simT*.5)*1.2+fcx*.15;
+    bot.x+=bot.vx*dt*18;
+    bot.x=Math.max(W*.05,Math.min(W*.95,bot.x));
+    bot.speed=Math.abs(bot.vx);
+    const flowQual=Math.min(1,0.4+bot.altitude*.02+Math.sin(simT)*.1);
+    document.getElementById('b-flow-q').style.width=(flowQual*100)+'%';
+    document.getElementById('v-flow-q').textContent=flowQual.toFixed(3);
+    if(Math.floor(simT*2.5)>Math.floor((simT-dt)*2.5)&&pollRatio>.1){
+      bot.readings++;
+      document.getElementById('t-reads').textContent=bot.readings;
+    }
+    document.getElementById('mode-lbl').textContent='UAV-CAM';
+    document.getElementById('mode-lbl').style.color='var(--teal)';
+  }
+
+  // ── CLASSIFYING (SLAM geometry + robot perception) ──
+  else if(phase==='classifying'){
+    bot.mode='air';
+    bot.altitude+=(target.alt-bot.altitude)*dt*1.2;
+    // Grid scan pattern for SLAM
+    const scanT=mission.elapsed/mission.duration;
+    const cols=6, rows=3;
+    const col=Math.floor(scanT*cols), row=Math.floor(scanT*rows);
+    const tx=(col/cols+.05)*W+.02*W;
+    bot.x+=(tx-bot.x)*dt*2;
+    bot.x=Math.max(W*.05,Math.min(W*.95,bot.x));
+    bot.speed=Math.abs(tx-bot.x)/W;
+    // SLAM nodes accumulate
+    if(Math.floor(simT*4)>Math.floor((simT-dt)*4)) bot.slamNodes++;
+    document.getElementById('t-slam').textContent=bot.slamNodes;
+    // Waste classification: find nearest waste particle
+    const nearWaste=findNearestWaste(bot.x,botCanvasPos().py);
+    if(nearWaste&&pollRatio>.15){
+      wasteSourceXY={x:nearWaste.x,y:nearWaste.y};
+      dispersionRate=pollRatio*.02+E.flow.vx*.01;
+    }
+    document.getElementById('mode-lbl').textContent='SLAM';
+    document.getElementById('mode-lbl').style.color='var(--purple)';
+    if(Math.floor(simT*2)>Math.floor((simT-dt)*2)&&pollRatio>.1){
+      bot.readings++;
+      document.getElementById('t-reads').textContent=bot.readings;
+    }
+  }
+
+  // ── DIVING (buoyancy physics) ──
+  else if(phase==='diving'){
+    if(bot.altitude>.3){
+      bot.mode='transition_down';
+      bot.altitude=Math.max(0,bot.altitude-dt*5);
+      document.getElementById('mode-lbl').textContent='TRANS↓';
+      document.getElementById('mode-lbl').style.color='var(--yellow)';
+      document.getElementById('t-prop').textContent='FOLDING…';
+      document.getElementById('t-prop').style.color='var(--yellow)';
+    } else {
+      bot.altitude=0; bot.propFolded=true; bot.mode='water';
+      bot.dragCd=.85;
+      bot.buoyForce=E.density*9.81*.008;
+      document.getElementById('mode-lbl').textContent='USV/SUB';
+      document.getElementById('mode-lbl').style.color='var(--orange)';
+      document.getElementById('t-prop').textContent='FOLDED (MARINE)';
+      document.getElementById('t-prop').style.color='var(--orange)';
+      const vertComp=E.flow.vy*1.2;
+      const pidOut=pidControl(target.dep+vertComp,bot.depth,dt);
+      bot.depth+=pidOut*dt*.8;
+      bot.depth=Math.max(0,Math.min(E.waterDepth,bot.depth));
+      bot.vx=.1+fcx*.4;
+      bot.x+=bot.vx*dt*12;
+      bot.x=Math.max(W*.04,Math.min(W*.96,bot.x));
+      bot.speed=Math.abs(bot.vx)+bot.depth*.05;
+      document.getElementById('t-pid').textContent=pidOut.toFixed(3)+'N';
+    }
+  }
+
+  // ── TRACKING (Nav2 path planning toward waste) ──
+  else if(phase==='tracking'){
+    // Robot actively finds nearest waste particle and moves toward it
+    bot.mode= bot.depth>.1 ? 'water' : 'air';
+    if(bot.depth>.1){
+      bot.propFolded=true;
+      document.getElementById('mode-lbl').textContent='NAV2-WATER';
+      document.getElementById('mode-lbl').style.color='var(--purple)';
+    } else {
+      bot.propFolded=false;
+      bot.altitude+=(target.alt-bot.altitude)*dt*1.2;
+      document.getElementById('mode-lbl').textContent='NAV2-AIR';
+      document.getElementById('mode-lbl').style.color='var(--purple)';
+    }
+
+    // Find highest concentration waste and move toward it
+    const target_waste=findHighestConcWaste();
+    if(target_waste){
+      bot.targetWaste={x:target_waste.x,y:target_waste.y};
+      const bpos=botCanvasPos();
+      const dx=target_waste.x-bpos.px;
+      const dy=target_waste.y-bpos.py;
+      const dist=Math.sqrt(dx*dx+dy*dy);
+      if(dist>15){
+        const spd=1.6;
+        bot.vx=(dx/dist)*spd+fcx*1.6;
+        bot.x+=bot.vx*dt*20;
+        if(bot.depth>.1){
+          // Also move vertically toward waste
+          const depTarget=(target_waste.y-layout().surfY)/Math.max(layout().pmw,0.1);
+          const pidOut=pidControl(depTarget,bot.depth,dt);
+          bot.depth+=pidOut*dt*.5;
+          bot.depth=Math.max(0,Math.min(E.waterDepth,bot.depth));
+        }
+      }
+      bot.x=Math.max(W*.04,Math.min(W*.96,bot.x));
+      bot.speed=Math.abs(bot.vx)+Math.abs(bot.vy);
+      document.getElementById('t-wdist').textContent=dist.toFixed(1)+'px';
+
+      // Relative velocity = robot velocity - water velocity
+      const robVx=bot.vx;
+      const relVx=(robVx-E.flow.vx).toFixed(3);
+      document.getElementById('t-relv').textContent=`vx=${relVx}m/s`;
+    }
+
+    if(Math.floor(simT*2)>Math.floor((simT-dt)*2)&&pollRatio>.08){
+      bot.readings++;
+      if(!bot.sourceEst&&pollRatio>.5) bot.sourceEst={x:bot.x};
+      document.getElementById('t-reads').textContent=bot.readings;
+      document.getElementById('src-lbl').textContent=bot.sourceEst?`X≈${(bot.sourceEst.x/W*100).toFixed(0)}%`:'SCANNING';
+    }
+  }
+
+  // ── SAMPLING (depth PID control) ──
+  else if(phase==='sampling'){
+    bot.mode='water'; bot.propFolded=true;
+    document.getElementById('mode-lbl').textContent='PID-SAMPLE';
+    document.getElementById('mode-lbl').style.color='var(--yellow)';
+
+    // PID depth hold
+    const vertComp=E.flow.vy*1.2;
+    const pidOut=pidControl(target.dep+vertComp,bot.depth,dt);
+    bot.depth+=pidOut*dt*.6;
+    bot.depth=Math.max(0,Math.min(E.waterDepth,bot.depth));
+    bot.vx=fcx*.3; // compensate flow
+    bot.x+=bot.vx*dt*8;
+    bot.x=Math.max(W*.04,Math.min(W*.96,bot.x));
+    bot.speed=Math.abs(bot.vx);
+    document.getElementById('t-pid').textContent=pidOut.toFixed(3)+'N';
+
+    if(Math.floor(simT*3)>Math.floor((simT-dt)*3)){
+      bot.samples++;
+      bot.readings++;
+      document.getElementById('t-reads').textContent=bot.readings;
+      document.getElementById('t-samples').textContent=bot.samples;
+    }
+  }
+
+  // ── SURFACING (autonomous return) ──
+  else if(phase==='surfacing'){
+    if(bot.depth>.05){
+      const pidOut=pidControl(0,bot.depth,dt,3,0.1,0.5);
+      bot.depth=Math.max(0,bot.depth+pidOut*dt*.4-dt*2.5);
+      document.getElementById('mode-lbl').textContent='RISING↑';
+      document.getElementById('mode-lbl').style.color='var(--yellow)';
+    } else {
+      bot.depth=0; bot.propFolded=false; bot.mode='air';
+      bot.dragCd=.47; bot.buoyForce=0;
+      bot.altitude+=(target.alt-bot.altitude)*dt*1.5;
+      // Navigate back toward launch point (x=10%)
+      const homeX=W*.1;
+      bot.vx=(homeX-bot.x)*dt*.8;
+      bot.x+=bot.vx*dt*14;
+      bot.x=Math.max(W*.04,Math.min(W*.96,bot.x));
+      document.getElementById('mode-lbl').textContent='RTL-AUTO';
+      document.getElementById('mode-lbl').style.color='var(--green)';
+      document.getElementById('t-prop').textContent='EXTENDED (QUAD)';
+      document.getElementById('t-prop').style.color='var(--green)';
+    }
+  }
+
+  // Clamp
+  bot.altitude=Math.max(0,Math.min(22,bot.altitude));
+  bot.depth=Math.max(0,Math.min(E.waterDepth,bot.depth));
+  bot.propAngle+=dt*(bot.propFolded?7:22);
+  bot.battery=Math.max(10,bot.battery-dt*.03);
+
+  // Trail
+  const{px,py}=botCanvasPos();
+  bot.trail.push({px,py,mode:bot.mode,t:simT});
+  if(bot.trail.length>700) bot.trail.shift();
+
+  // Pollution sensor
+  let total=0;
+  E.plumes.forEach(p=>{
+    const px2=p.rx*W, pz=surfY+15;
+    const dx=bot.x-px2, dy=(bot.mode==='water'?py:botCanvasPos().py)-pz;
+    const d=Math.sqrt(dx*dx+dy*dy);
+    total+=Math.max(0,1-d/(p.r*5))*p.s;
+  });
+  pollRatio=Math.min(1,total);
+  const isAerial=bot.mode==='air';
+  foamCov=pollRatio*(isAerial?.88:.2)*(0.55+Math.sin(simT*.9)*.12);
+  confidence=pollRatio>.06?(0.5+pollRatio*.48):0;
+  pollLevel=foamCov<.08?'LOW':foamCov<.28?'MEDIUM':'HIGH';
+  turbidity=.15+pollRatio*.7+Math.sin(simT*.3)*.03;
+  // Pollution percentage (based on concentration at robot position)
+  pollutionPct=Math.min(100,pollRatio*100*(isAerial?1:.4)+(bot.samples*.5));
+  pollutionPct=Math.max(0,pollutionPct);
+
+  // Waste destination prediction
+  updateWasteDestination();
+
+  // Forecast
+  if(Math.floor(simT*.5)>Math.floor((simT-dt)*.5)){
+    turbHist.push(turbidity);
+    if(turbHist.length>55) turbHist.shift();
+    const prev=turbHist.slice(-5);
+    const trend=(prev[prev.length-1]||turbidity)-(prev[0]||turbidity);
+    const pred=Math.min(1,turbidity+trend*7+Math.random()*.1+.06);
+    lstmPts.push(pred); if(lstmPts.length>32) lstmPts.shift();
+    const lp=pred>.65?'HIGH':pred>.38?'MEDIUM':'LOW';
+    document.getElementById('l-pred').textContent=lp;
+    document.getElementById('l-pred').style.color=pc(lp);
+    document.getElementById('l-trend').textContent=trend>.015?'↑ RISING':trend<-.015?'↓ FALLING':'↔ STABLE';
+    document.getElementById('l-trend').style.color=trend>.015?'var(--orange)':trend<-.015?'var(--green)':'var(--dim)';
+    document.getElementById('l-disp').textContent=(dispersionRate*100).toFixed(2)+'%/hr';
+    const mag=Math.sqrt(E.flow.vx**2+E.flow.vy**2);
+    document.getElementById('l-velrel').textContent=`|v|=${mag.toFixed(3)}m/s`;
+    alarmOn=pred>.67;
+    document.getElementById('l-alarm').style.display=alarmOn?'inline':'none';
+    if(alarmOn) log('⚠ HIGH pollution predicted in 48h','lh');
+    drawLSTM();
+  }
+
+  if(mission.progress>=1) completeMission();
+  updateUI();
+  drawCam(foamCov);
+  // Run YOLO inference (throttled)
+  runYOLOInference(performance.now());
+  // Update image capture and speed vs flow intelligence
+  updateImageCapture(dt);
+}
+
+function findNearestWaste(bx,by){
+  if(!wasteParticles.length) return null;
+  let best=null, bestD=Infinity;
+  wasteParticles.forEach(w=>{
+    const d=Math.sqrt((w.x-bx)**2+(w.y-by)**2);
+    if(d<bestD){bestD=d;best=w;}
+  });
+  return best;
+}
+
+function findHighestConcWaste(){
+  if(!wasteParticles.length) return null;
+  return wasteParticles.reduce((a,b)=>b.conc>a.conc?b:a);
+}
+
+function updateWasteParticles(dt){
+  if(!E) return;
+  const{W,H,surfY}=layout();
+
+  if(envKey==='micro'){
+    // Circular current inside petri dish
+    const cx=W*.5, cy=H*.5, dishR=Math.min(W,H)*.43;
+    wasteParticles.forEach(w=>{
+      const dx=w.x-cx, dy=(w.y-cy)/0.72;
+      const r=Math.sqrt(dx*dx+dy*dy)||1;
+      const ang=Math.atan2(dy,dx);
+      // Tangential (circular) velocity — orbiting counter-clockwise
+      const spd=18+Math.sin(w.phase)*6; // px/s visible speed
+      w.vx=-Math.sin(ang)*spd;
+      w.vy= Math.cos(ang)*spd*0.72;
+      // Brownian kick
+      w.vx+=(Math.random()-.5)*8;
+      w.vy+=(Math.random()-.5)*6;
+      w.x+=w.vx*dt;
+      w.y+=w.vy*dt;
+      w.phase+=dt*.5;
+      // Soft wall — nudge back inside dish
+      const dx2=w.x-cx, dy2=(w.y-cy)/0.72;
+      if(Math.sqrt(dx2*dx2+dy2*dy2)>dishR*.85){
+        w.x+=(cx-w.x)*0.05;
+        w.y+=(cy-w.y)*0.05;
+      }
+    });
+    return;
+  }
+
+  // Scale flow to canvas pixels/s — make it visibly fast
+  const SPEED=120; // px/s base
+  wasteParticles.forEach(w=>{
+    // Smoothly accelerate toward flow velocity
+    const tvx=E.flow.vx*SPEED + (Math.random()-.5)*E.flow.turb*30;
+    const tvy=E.flow.vy*SPEED + (Math.random()-.5)*E.flow.turb*15;
+    w.vx+=(tvx-w.vx)*dt*4;
+    w.vy+=(tvy-w.vy)*dt*4;
+    w.x+=w.vx*dt;
+    w.y+=w.vy*dt;
+    w.phase+=dt*.4;
+    w.conc*=(1-dt*.0008);
+
+    // Per-environment boundary
+    if(envKey==='river'||envKey==='lake'){
+      if(w.x>W+20){ w.x=-10; }   // wrap right→left
+      if(w.x<-20){ w.x=W+10; }
+    } else if(envKey==='dam'){
+      if(w.y>H-5){ w.y=surfY+5; w.x=W*.1+Math.random()*W*.8; } // wrap bottom→top
+      if(w.x<W*.1){ w.x=W*.1+2; w.vx=Math.abs(w.vx)*.3; }
+      if(w.x>W*.9){ w.x=W*.9-2; w.vx=-Math.abs(w.vx)*.3; }
+    } else if(envKey==='pool'){
+      if(w.x<W*.06){ w.x=W*.06+2; w.vx=Math.abs(w.vx)*.4; }
+      if(w.x>W*.94){ w.x=W*.94-2; w.vx=-Math.abs(w.vx)*.4; }
+    }
+    if(w.y<surfY+1){ w.y=surfY+2; w.vy=Math.abs(w.vy)*.3; }
+    if(w.y>H-5){ w.y=H-5; w.vy=-Math.abs(w.vy)*.3; }
+  });
+}
+
+function updateWasteDestination(){
+  if(!wasteParticles.length||!E) return;
+  const{W,H,surfY}=layout();
+  // Predict where waste centroid will be in 60 simulated seconds
+  let cx=0,cy=0,tc=0;
+  wasteParticles.forEach(w=>{cx+=w.x*w.conc;cy+=w.y*w.conc;tc+=w.conc;});
+  if(tc>0){cx/=tc;cy/=tc;}
+  // Future position using current flow
+  const futT=60;
+  const futX=cx+E.flow.vx*futT*15;
+  const futY=cy+E.flow.vy*futT*8;
+  wasteDest.x=Math.min(W*.99,Math.max(W*.01,futX));
+  wasteDest.y=Math.min(H-5,Math.max(surfY,futY));
+  wasteDest.confidence=Math.min(1,0.3+pollRatio*.7);
+  // Dispersion increases with time & turbulence
+  dispersionRate=Math.min(.2,dispersionRate+E.flow.turb*.0001);
+
+  const pctX=(wasteDest.x/W*100).toFixed(0);
+  const env=envKey==='river'?`${pctX}% downstream`:envKey==='dam'?`${((wasteDest.y-surfY)/(H-surfY)*100).toFixed(0)}% depth`:`(${pctX}%,${((wasteDest.y-surfY)/(H-surfY)*E.waterDepth).toFixed(1)}m)`;
+  document.getElementById('waste-dest').textContent=`→ ${env} [conf:${(wasteDest.confidence*100).toFixed(0)}%]`;
+}
+
+// ─── RENDER WORLD ───
+function render(){
+  if(!E){renderIdle();return;}
+  const{W,H,surfY,pma,pmw}=layout();
+  ctx.clearRect(0,0,W,H);
+
+  // Each environment owns its full paint pass
+  if(envKey==='river')      drawRiverWorld(W,H,surfY);
+  else if(envKey==='lake')  drawLakeWorld(W,H,surfY);
+  else if(envKey==='dam')   drawDamWorld(W,H,surfY);
+  else if(envKey==='pool')  drawPoolWorld(W,H,surfY);
+  else if(envKey==='micro') drawMicroWorld(W,H,surfY);
+
+  // Altitude markers (air zone, skip for micro)
+  if(envKey!=='micro'){
+    [5,10,15,20].forEach(m=>{
+      const ty=surfY-m*pma;
+      if(ty>4){
+        ctx.strokeStyle='rgba(0,212,255,.05)'; ctx.lineWidth=.5;
+        ctx.setLineDash([2,10]); ctx.beginPath(); ctx.moveTo(0,ty); ctx.lineTo(W,ty); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle='rgba(0,212,255,.18)'; ctx.font='8px Share Tech Mono';
+        ctx.fillText(m+'m',3,ty-2);
+      }
+    });
+    const maxShown=Math.min(E.waterDepth,12);
+    for(let d=2;d<=maxShown;d+=Math.ceil(maxShown/5)){
+      const dy=surfY+d*pmw;
+      if(dy<H-4){
+        ctx.strokeStyle='rgba(0,140,200,.06)'; ctx.lineWidth=.5; ctx.setLineDash([2,8]);
+        ctx.beginPath(); ctx.moveTo(0,dy); ctx.lineTo(W,dy); ctx.stroke(); ctx.setLineDash([]);
+        ctx.fillStyle='rgba(0,140,200,.2)'; ctx.font='8px Share Tech Mono';
+        ctx.fillText(d+'m',3,dy+9);
+      }
+    }
+  }
+
+  // Waste, foam, plumes, labels on top of environment
+  drawWasteParticles();
+  foam.forEach(f=>{
+    ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,Math.PI*2);
+    const a=f.a*(0.5+0.5*Math.sin(f.phase));
+    ctx.fillStyle=`rgba(255,210,50,${a})`; ctx.fill();
+  });
+  E.plumes.forEach(p=>{
+    const cx2=p.rx*cv.width, cy2=surfY+12;
+    for(let ring=3;ring>=0;ring--){
+      const r=p.r*(ring+1)*.65;
+      const pg=ctx.createRadialGradient(cx2,cy2,0,cx2,cy2,r);
+      const a=p.s*(4-ring)*.06;
+      pg.addColorStop(0,`rgba(180,100,0,${a*1.4})`); pg.addColorStop(1,'transparent');
+      ctx.fillStyle=pg; ctx.beginPath(); ctx.arc(cx2,cy2,r,0,Math.PI*2); ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(cx2,cy2,6,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,98,32,.9)'; ctx.shadowColor='#ff6820'; ctx.shadowBlur=12; ctx.fill(); ctx.shadowBlur=0;
+    ctx.fillStyle='rgba(255,140,60,.8)'; ctx.font='8px Share Tech Mono';
+    ctx.fillText('POLLUTION SOURCE',cx2+10,cy2-8);
+  });
+  if(bot.sourceEst){
+    const sx=bot.sourceEst.x;
+    ctx.beginPath(); ctx.arc(sx,surfY-6,10,0,Math.PI*2);
+    ctx.strokeStyle='rgba(255,210,0,.7)'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='rgba(255,210,0,.12)'; ctx.fill();
+    ctx.fillStyle='rgba(255,210,0,.65)'; ctx.font='8px Share Tech Mono';
+    ctx.fillText('SOURCE CONFIRMED',sx-30,surfY-20);
+  }
+  drawWasteDestination(W,H,surfY);
+  if(mission.phase==='classifying') drawSLAMOverlay(W,H,surfY);
+  drawTrail();
+  if(mission.active||bot.trail.length>0) drawBot(W,H,surfY);
+  drawHUD(W,H,surfY);
+  // YOLO bounding boxes (drawn last, on top of everything)
+  drawYOLOBoxes();
+}
+
+// ══════════════════════════════════════════════════════
+//  RIVER  — strong 0.32 m/s horizontal current
+//  Daylight sky, green banks, rocky bed, fast streaks
+// ══════════════════════════════════════════════════════
+function drawRiverWorld(W,H,surfY){
+  // Sky
+  const sky=ctx.createLinearGradient(0,0,0,surfY);
+  sky.addColorStop(0,'#3a7fc1'); sky.addColorStop(1,'#a8d8ea');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,surfY);
+  // Sun
+  const sunG=ctx.createRadialGradient(W*.82,surfY*.15,0,W*.82,surfY*.15,45);
+  sunG.addColorStop(0,'rgba(255,240,150,.95)'); sunG.addColorStop(.35,'rgba(255,220,80,.4)'); sunG.addColorStop(1,'transparent');
+  ctx.fillStyle=sunG; ctx.fillRect(W*.4,0,W*.6,surfY*.5);
+  ctx.beginPath(); ctx.arc(W*.82,surfY*.15,11,0,Math.PI*2);
+  ctx.fillStyle='rgba(255,240,150,1)'; ctx.shadowColor='#ffe080'; ctx.shadowBlur=20; ctx.fill(); ctx.shadowBlur=0;
+  // Clouds
+  [[W*.1,surfY*.22,55,15],[W*.45,surfY*.1,72,19],[W*.72,surfY*.28,44,12]].forEach(([cx,cy,rx,ry])=>{
+    ctx.beginPath(); ctx.ellipse(cx,cy,rx,ry,0,0,Math.PI*2); ctx.fillStyle='rgba(255,255,255,.75)'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(cx+rx*.35,cy-ry*.38,rx*.54,ry*.68,0,0,Math.PI*2); ctx.fillStyle='rgba(255,255,255,.6)'; ctx.fill();
+  });
+  // Far hills
+  ctx.fillStyle='rgba(55,85,55,.3)';
+  ctx.beginPath(); ctx.moveTo(0,surfY);
+  for(let x=0;x<=W;x+=W*.08) ctx.lineTo(x, surfY-(25+Math.sin(x*.006+1.5)*18));
+  ctx.lineTo(W,surfY); ctx.closePath(); ctx.fill();
+
+  // Top bank (green earth)
+  const topBankY=x=>surfY-6-Math.abs(Math.sin(x*.055+0.4)*12);
+  ctx.fillStyle='#3d6230';
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(W,0); ctx.lineTo(W,surfY);
+  for(let x=W;x>=0;x-=8) ctx.lineTo(x,topBankY(x));
+  ctx.closePath(); ctx.fill();
+  // Grass tufts
+  for(let x=6;x<W;x+=14){
+    const gy=topBankY(x);
+    ctx.strokeStyle=`rgba(80,160,40,${.45+Math.sin(x*.3)*.18})`; ctx.lineWidth=1.3;
+    ctx.beginPath(); ctx.moveTo(x,gy); ctx.quadraticCurveTo(x-4,gy-9,x-5,gy-13); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x+5,gy); ctx.quadraticCurveTo(x+7,gy-8,x+5,gy-12); ctx.stroke();
+  }
+  // Top-bank rocks
+  for(let x=30;x<W;x+=68){
+    ctx.beginPath(); ctx.ellipse(x,surfY-3,8+Math.sin(x)*.4|0,4,.1,0,Math.PI*2);
+    ctx.fillStyle='rgba(95,80,60,.7)'; ctx.fill();
+  }
+
+  // Bottom bank
+  const botBankY=x=>H-4-Math.abs(Math.sin(x*.06+1)*9);
+  ctx.fillStyle='#3d6230';
+  ctx.beginPath(); ctx.moveTo(0,H); ctx.lineTo(W,H);
+  for(let x=W;x>=0;x-=8) ctx.lineTo(x,botBankY(x));
+  ctx.closePath(); ctx.fill();
+  for(let x=20;x<W;x+=56){
+    ctx.beginPath(); ctx.ellipse(x,H-2,10+Math.sin(x*.2)*.3|0,5,.1,0,Math.PI*2);
+    ctx.fillStyle='rgba(85,70,50,.75)'; ctx.fill();
+  }
+
+  // Water fill
+  const wg=ctx.createLinearGradient(0,surfY,0,H);
+  wg.addColorStop(0,'#3a9ab8'); wg.addColorStop(.4,'#1e6e8a'); wg.addColorStop(1,'#0d3a50');
+  ctx.fillStyle=wg; ctx.fillRect(0,surfY,W,H-surfY);
+  // Riverbed stones
+  for(let i=0;i<14;i++){
+    const rx=(i*163+25)%W, ry=H-18+Math.sin(i*1.3)*6;
+    ctx.beginPath(); ctx.ellipse(rx,ry,10+i%5*2,5+i%3*1,Math.sin(i)*.4,0,Math.PI*2);
+    ctx.fillStyle=`rgba(50,40,30,${.12+i*.007})`; ctx.fill();
+  }
+
+  // FLOW: fast horizontal streaks, depth-velocity profile
+  for(let i=0;i<20;i++){
+    const depth=(i/20)*(H-surfY);
+    const y=surfY+depth;
+    const spd=E.flow.vx*(1.0-depth/(H-surfY)*0.45);
+    const phase=(simT*spd*82+i*W*.065)%(W+60);
+    const x=phase-30;
+    const len=20+spd*48+Math.sin(i*.9)*10;
+    if(x<W && x+len>0){
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(Math.min(x+len,W+10),y+Math.sin(i*.5)*.7);
+      ctx.strokeStyle=`rgba(180,228,255,${.09+spd*.07+Math.sin(i*.8+simT*.35)*.04})`; ctx.lineWidth=.7+Math.sin(i*.6)*.25; ctx.stroke();
+    }
+  }
+  // Mid-water streamlines (curvy)
+  for(let i=0;i<7;i++){
+    const y=surfY+14+(i*(H-surfY-28)/7);
+    const ox=(simT*E.flow.vx*58+i*W*.15)%(W+80)-40;
+    ctx.beginPath(); ctx.moveTo(ox,y);
+    ctx.bezierCurveTo(ox+18,y+Math.sin(i+simT*.28)*2.5, ox+36,y-Math.sin(i+simT*.22)*2, ox+54,y+Math.sin(i+simT*.18)*1.5);
+    ctx.strokeStyle=`rgba(120,200,250,${.06+Math.sin(i*.7+simT*.18)*.025})`; ctx.lineWidth=.9; ctx.stroke();
+  }
+  // Surface foam dots
+  for(let i=0;i<9;i++){
+    const ox=((simT*E.flow.vx*92)+i*W*.11)%(W+40)-20;
+    const oy=surfY+2.5+Math.sin(i*.8+simT*.6)*2.2;
+    ctx.beginPath(); ctx.arc(ox,oy,1.8+Math.sin(i+simT*.4)*.7,0,Math.PI*2);
+    ctx.fillStyle=`rgba(230,248,255,${.16+Math.sin(i*.7+simT*.5)*.07})`; ctx.fill();
+  }
+  // Eddies
+  for(let i=0;i<4;i++){
+    const ex=W*(.12+i*.24), ey=surfY+(H-surfY)*.62;
+    const ph=simT*.65+i*1.65;
+    ctx.beginPath(); ctx.arc(ex,ey,13+Math.sin(ph)*4,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(100,190,255,${.055+Math.sin(ph)*.025})`; ctx.lineWidth=.9; ctx.stroke();
+  }
+  // Surface wave
+  ctx.beginPath(); ctx.moveTo(0,surfY);
+  for(let x=0;x<=W;x+=5) ctx.lineTo(x, surfY+Math.sin(x*.025+simT*1.8)*2+Math.sin(x*.012-simT*1.1)*1.4);
+  ctx.strokeStyle='rgba(220,245,255,.42)'; ctx.lineWidth=1.6; ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.45)'; ctx.font='bold 9px Share Tech Mono';
+  ctx.fillText('RIVER  0.32 m/s  Horizontal Current',10,surfY-18);
+}
+
+// ══════════════════════════════════════════════════════
+//  LAKE  — near-still 8m deep
+//  Dawn sky, tree silhouettes, thermal convection
+// ══════════════════════════════════════════════════════
+function drawLakeWorld(W,H,surfY){
+  // Sky (pre-dawn)
+  const sky=ctx.createLinearGradient(0,0,0,surfY);
+  sky.addColorStop(0,'#18283e'); sky.addColorStop(.5,'#2c5070'); sky.addColorStop(1,'#628aaa');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,surfY);
+  // Dawn glow
+  const dawn=ctx.createLinearGradient(0,surfY*.55,0,surfY);
+  dawn.addColorStop(0,'transparent'); dawn.addColorStop(1,'rgba(255,160,70,.14)');
+  ctx.fillStyle=dawn; ctx.fillRect(0,surfY*.55,W,surfY*.45);
+  // Stars
+  for(let i=0;i<20;i++){
+    ctx.beginPath(); ctx.arc((i*137)%W,(i*71)%(surfY*.5),1+Math.sin(i+simT*.25)*.5,0,Math.PI*2);
+    ctx.fillStyle=`rgba(255,255,255,${.1+Math.sin(i*1.1+simT*.18)*.05})`; ctx.fill();
+  }
+  // Moon
+  ctx.beginPath(); ctx.arc(W*.14,surfY*.17,9,0,Math.PI*2);
+  ctx.fillStyle='rgba(238,238,216,.82)'; ctx.shadowColor='#eeeeda'; ctx.shadowBlur=16; ctx.fill(); ctx.shadowBlur=0;
+  // Tree silhouettes both sides
+  for(let x=0;x<W*.36;x+=13){
+    const h=21+Math.sin(x*.17)*13;
+    ctx.fillStyle=`rgba(10,22,10,${.78+Math.sin(x*.11)*.08})`;
+    ctx.beginPath(); ctx.moveTo(x,surfY); ctx.lineTo(x+6.5,surfY-h); ctx.lineTo(x+13,surfY); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x+1.5,surfY-h*.45); ctx.lineTo(x+6.5,surfY-h*1.08); ctx.lineTo(x+11.5,surfY-h*.45); ctx.fill();
+  }
+  for(let x=W*.64;x<W;x+=13){
+    const h=19+Math.sin(x*.14)*11;
+    ctx.fillStyle=`rgba(8,20,8,${.72+Math.sin(x*.1)*.08})`;
+    ctx.beginPath(); ctx.moveTo(x,surfY); ctx.lineTo(x+6.5,surfY-h); ctx.lineTo(x+13,surfY); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x+1.5,surfY-h*.4); ctx.lineTo(x+6.5,surfY-h*1.05); ctx.lineTo(x+11.5,surfY-h*.4); ctx.fill();
+  }
+  // Shore strip
+  ctx.fillStyle='#1a3214';
+  ctx.beginPath(); ctx.moveTo(0,surfY);
+  for(let x=0;x<=W;x+=9) ctx.lineTo(x,surfY-3-Math.abs(Math.sin(x*.09+.5)*5));
+  ctx.lineTo(W,surfY); ctx.closePath(); ctx.fill();
+
+  // Water fill
+  const wg=ctx.createLinearGradient(0,surfY,0,H);
+  wg.addColorStop(0,'#16486a'); wg.addColorStop(.25,'#0e3050'); wg.addColorStop(.7,'#071c32'); wg.addColorStop(1,'#030e1a');
+  ctx.fillStyle=wg; ctx.fillRect(0,surfY,W,H-surfY);
+  // Moon reflection
+  const mref=ctx.createLinearGradient(W*.05,surfY,W*.3,surfY+45);
+  mref.addColorStop(0,'rgba(216,216,196,.08)'); mref.addColorStop(1,'transparent');
+  ctx.fillStyle=mref; ctx.fillRect(0,surfY,W*.35,50);
+
+  // FLOW: near-still — barely any movement
+  // Very faint horizontal drift
+  for(let i=0;i<5;i++){
+    const y=surfY+14+(i*(H-surfY-28)/5);
+    const ox=((simT*E.flow.vx*15)+i*W*.2)%(W+60)-30;
+    ctx.beginPath(); ctx.moveTo(ox,y); ctx.bezierCurveTo(ox+22,y-1,ox+44,y+1,ox+66,y);
+    ctx.strokeStyle=`rgba(100,165,215,${.035+Math.sin(i*.6+simT*.12)*.015})`; ctx.lineWidth=.65; ctx.stroke();
+  }
+  // Thermal convection (warm rising, cold sinking) — lake specific
+  for(let col=0;col<4;col++){
+    const cx2=W*(.1+col*.26);
+    for(let y=H-8;y>surfY+10;y-=10){
+      const wob=Math.sin(y*.05+simT*.32+col*1.2)*4.5;
+      ctx.beginPath(); ctx.arc(cx2+wob,y,1.5,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,155,55,${.03+Math.sin(y*.06+simT*.28+col)*.012})`; ctx.fill();
+    }
+    const cx3=cx2+W*.09;
+    for(let y=surfY+10;y<H-8;y+=12){
+      const wob=Math.sin(y*.044+simT*.25+col*1.5+2)*3.8;
+      ctx.beginPath(); ctx.arc(cx3+wob,y,1.2,0,Math.PI*2);
+      ctx.fillStyle=`rgba(55,135,205,${.028+Math.sin(y*.07+col)*.012})`; ctx.fill();
+    }
+  }
+  // Expanding ripples from wind
+  for(let i=0;i<6;i++){
+    const ph=(simT*.16+i*.52)%(Math.PI*2);
+    const rx=W*(.14+i*.14), ry=surfY+8;
+    const rr=8+ph*22;
+    const a=Math.max(0,.085-ph*.011);
+    if(a>.005){
+      ctx.beginPath(); ctx.ellipse(rx,ry,rr,rr*.2,0,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(155,218,255,${a})`; ctx.lineWidth=.75; ctx.stroke();
+    }
+  }
+  // Surface shimmer
+  for(let i=0;i<10;i++){
+    const sx=(i*W*.1+simT*1.8)%W, sy=surfY+Math.sin(i+simT*.22)*2.5;
+    ctx.beginPath(); ctx.ellipse(sx,sy,3.5+Math.sin(i+simT*.38)*1.8,1,0,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(195,228,255,${.055+Math.sin(i*1.1+simT*.28)*.025})`; ctx.lineWidth=.55; ctx.stroke();
+  }
+  // Very calm surface wave
+  ctx.beginPath(); ctx.moveTo(0,surfY);
+  for(let x=0;x<=W;x+=8) ctx.lineTo(x,surfY+Math.sin(x*.018+simT*.4)*.7+Math.sin(x*.009-simT*.28)*.55);
+  ctx.strokeStyle='rgba(175,228,255,.28)'; ctx.lineWidth=1.1; ctx.stroke();
+  ctx.fillStyle='rgba(175,228,255,.38)'; ctx.font='bold 9px Share Tech Mono';
+  ctx.fillText('LAKE  8m Deep  Near-Still  Thermal Stratification',10,surfY-15);
+}
+
+// ══════════════════════════════════════════════════════
+//  DAM RESERVOIR  — 0.75 m/s vertical downflow
+//  Concrete walls, dark deep water, turbulence base
+// ══════════════════════════════════════════════════════
+function drawDamWorld(W,H,surfY){
+  // Overcast sky
+  const sky=ctx.createLinearGradient(0,0,0,surfY);
+  sky.addColorStop(0,'#141420'); sky.addColorStop(1,'#283040');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,W,surfY);
+  for(let i=0;i<5;i++){
+    ctx.beginPath(); ctx.ellipse(W*(.06+i*.22),surfY*(.28+Math.sin(i)*.1),62+i*7,17+i*3,0,0,Math.PI*2);
+    ctx.fillStyle=`rgba(60,68,80,${.38+Math.sin(i)*.08})`; ctx.fill();
+  }
+
+  const wallW=Math.round(W*.09);
+
+  // Concrete walls (left & right)
+  const drawWall=(x0,w)=>{
+    const g=ctx.createLinearGradient(x0,0,x0+w,0);
+    g.addColorStop(0,'#524a3c'); g.addColorStop(.5,'#3e362a'); g.addColorStop(1,'#2e281e');
+    ctx.fillStyle=g; ctx.fillRect(x0,0,w,H);
+    for(let y=0;y<H;y+=13){ ctx.strokeStyle='rgba(0,0,0,.32)'; ctx.lineWidth=.55; ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(x0+w,y); ctx.stroke(); }
+    // Vertical crack marks
+    for(let c=0;c<2;c++){
+      const cx2=x0+w*(.3+c*.4);
+      ctx.strokeStyle='rgba(0,0,0,.15)'; ctx.lineWidth=.6;
+      ctx.beginPath(); ctx.moveTo(cx2,H*.1);
+      for(let y=H*.1;y<H*.8;y+=20) ctx.lineTo(cx2+Math.sin(y*.2)*2,y+20);
+      ctx.stroke();
+    }
+    // Weathering
+    for(let s=0;s<3;s++){
+      const sy=H*(.18+s*.28);
+      const sg2=ctx.createLinearGradient(x0,sy,x0,sy+38);
+      sg2.addColorStop(0,'transparent'); sg2.addColorStop(.5,'rgba(75,65,40,.1)'); sg2.addColorStop(1,'transparent');
+      ctx.fillStyle=sg2; ctx.fillRect(x0,sy,w,38);
+    }
+    const edgeX=x0===0?x0+w:x0;
+    ctx.strokeStyle='rgba(190,180,135,.08)'; ctx.lineWidth=1.4;
+    ctx.beginPath(); ctx.moveTo(edgeX,0); ctx.lineTo(edgeX,H); ctx.stroke();
+    ctx.fillStyle='rgba(190,175,130,.22)'; ctx.font='bold 7px Share Tech Mono';
+    ctx.save(); ctx.translate(x0+w*.5,H*.5); ctx.rotate(-Math.PI/2);
+    ctx.textAlign='center'; ctx.fillText('DAM WALL',0,0); ctx.textAlign='left'; ctx.restore();
+  };
+  drawWall(0,wallW);
+  drawWall(W-wallW,wallW);
+
+  // Bottom outlet gates
+  for(let i=0;i<4;i++){
+    const gx=wallW+(W-wallW*2)*(.1+i*.25);
+    ctx.fillStyle='rgba(40,36,26,.92)'; ctx.fillRect(gx-6,H-15,12,15);
+    ctx.strokeStyle='rgba(110,100,72,.45)'; ctx.lineWidth=.8; ctx.strokeRect(gx-6,H-15,12,15);
+  }
+
+  // Dark deep reservoir water
+  const wg=ctx.createLinearGradient(0,surfY,0,H);
+  wg.addColorStop(0,'#0c2438'); wg.addColorStop(.28,'#071828'); wg.addColorStop(.8,'#040e1a'); wg.addColorStop(1,'#02080e');
+  ctx.fillStyle=wg; ctx.fillRect(wallW,surfY,W-wallW*2,H-surfY);
+
+  const innerW=W-wallW*2, innerX=wallW;
+
+  // FLOW: strong vertical downflow (0.75 m/s)
+  // Main curtain of downward streaks
+  for(let i=0;i<32;i++){
+    const x=innerX+5+(i*(innerW-10)/32);
+    const spd=E.flow.vy*(0.72+Math.sin(i*.68)*.28);
+    const phase=(simT*spd*92+i*17)%(H-surfY+55);
+    const y1=surfY+phase-28, y2=y1+(14+spd*22+Math.sin(i*1.1)*5);
+    if(y1<H && y2>surfY){
+      ctx.beginPath(); ctx.moveTo(x+Math.sin(i*.4)*.8,Math.max(surfY,y1)); ctx.lineTo(x+Math.sin(i*.4+.45)*.7,Math.min(H-5,y2));
+      const a=0.11+spd*.065+Math.sin(i*.58+simT*.48)*.045;
+      ctx.strokeStyle=`rgba(75,155,228,${a})`; ctx.lineWidth=0.75+Math.sin(i*.5)*.28; ctx.stroke();
+    }
+  }
+  // Inflow plunge jets at surface
+  for(let i=0;i<5;i++){
+    const jx=innerX+innerW*(.09+i*.198);
+    const jph=(simT*1.75+i*.85)%1;
+    const jy=surfY+jph*(H-surfY)*.32;
+    ctx.beginPath(); ctx.moveTo(jx,surfY+1); ctx.lineTo(jx+Math.sin(i)*.4,Math.min(H-6,jy+18));
+    ctx.strokeStyle=`rgba(135,198,255,${.16+Math.sin(i+simT*.75)*.055})`; ctx.lineWidth=1.4; ctx.stroke();
+  }
+  // Turbulence at base
+  for(let i=0;i<14;i++){
+    const bx=innerX+7+(i*(innerW-14)/14);
+    const ph=simT*2.1+i*.78;
+    ctx.beginPath(); ctx.arc(bx,H-19+Math.sin(ph+i*.3)*3.5,7+Math.sin(ph)*4.5,.18,Math.PI-.18);
+    ctx.strokeStyle=`rgba(115,195,255,${.1+Math.sin(ph)*.055})`; ctx.lineWidth=1.1; ctx.stroke();
+  }
+  // Mid-reservoir recirculation
+  for(let i=0;i<3;i++){
+    const ex=innerX+innerW*(.18+i*.32), ey=surfY+(H-surfY)*.44;
+    const ph=simT*.48+i*2.1;
+    for(let r=1;r<=2;r++){
+      ctx.beginPath(); ctx.arc(ex,ey,16+r*12,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(55,125,195,${(.055-r*.014)+Math.sin(ph)*.025})`; ctx.lineWidth=.75; ctx.stroke();
+    }
+    const dx=ex+Math.cos(ph)*16, dy=ey+Math.sin(ph)*16;
+    ctx.beginPath(); ctx.arc(dx,dy,2,0,Math.PI*2);
+    ctx.fillStyle=`rgba(95,175,255,${.08+Math.sin(ph)*.04})`; ctx.fill();
+  }
+  // Surface chop
+  ctx.beginPath(); ctx.moveTo(wallW,surfY);
+  for(let x=wallW;x<=W-wallW;x+=5) ctx.lineTo(x,surfY+Math.sin(x*.03+simT*1.55)*1.6+Math.sin(x*.018-simT*1.05)*1.1);
+  ctx.strokeStyle='rgba(175,218,255,.32)'; ctx.lineWidth=1.4; ctx.stroke();
+  ctx.fillStyle='rgba(195,208,220,.42)'; ctx.font='bold 9px Share Tech Mono';
+  ctx.fillText('DAM RESERVOIR  30m  0.75 m/s Downflow',wallW+8,surfY-11);
+}
+
+// ══════════════════════════════════════════════════════
+//  SWIMMING POOL  — 2m, filtered circulation
+//  Tiled interior, lane ropes, caustic light
+// ══════════════════════════════════════════════════════
+function drawPoolWorld(W,H,surfY){
+  // Indoor ceiling
+  ctx.fillStyle='#181825'; ctx.fillRect(0,0,W,surfY);
+  for(let bx=W*.1;bx<W;bx+=W*.2){
+    ctx.fillStyle='rgba(35,35,50,.75)'; ctx.fillRect(bx-4,0,7,surfY*.82);
+  }
+  // Fluorescent lights
+  [W*.12,W*.35,W*.58,W*.82].forEach(lx=>{
+    const lg=ctx.createRadialGradient(lx,8,0,lx,8,62);
+    lg.addColorStop(0,'rgba(255,248,200,.26)'); lg.addColorStop(1,'transparent');
+    ctx.fillStyle=lg; ctx.fillRect(0,0,W,surfY);
+    ctx.fillStyle='rgba(255,248,200,.7)'; ctx.fillRect(lx-26,2,52,5);
+  });
+  // Pool deck tile
+  const deckH=20;
+  ctx.fillStyle='#beb5a5'; ctx.fillRect(0,surfY-deckH,W,deckH);
+  for(let x=0;x<W;x+=22){ ctx.strokeStyle='rgba(138,128,112,.45)'; ctx.lineWidth=.5; ctx.beginPath(); ctx.moveTo(x,surfY-deckH); ctx.lineTo(x,surfY); ctx.stroke(); }
+  for(let y=surfY-deckH;y<surfY;y+=11){ ctx.strokeStyle='rgba(138,128,112,.45)'; ctx.lineWidth=.5; ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.fillStyle='#8595a5'; ctx.fillRect(0,surfY-3,W,3);
+  // Pool walls
+  [[0,6],[W-6,6]].forEach(([wx,ww])=>{
+    ctx.fillStyle='#aab2ba'; ctx.fillRect(wx,surfY,ww,H-surfY);
+    for(let y=surfY;y<H;y+=13){ ctx.strokeStyle='rgba(85,95,105,.3)'; ctx.lineWidth=.4; ctx.beginPath(); ctx.moveTo(wx,y); ctx.lineTo(wx+ww,y); ctx.stroke(); }
+    // Blue tile band
+    ctx.fillStyle='rgba(25,95,175,.22)'; ctx.fillRect(wx,surfY+(H-surfY)*.1,ww,5);
+  });
+  // Water
+  const wg=ctx.createLinearGradient(0,surfY,0,H);
+  wg.addColorStop(0,'#1c88a8'); wg.addColorStop(.38,'#126e8a'); wg.addColorStop(1,'#094868');
+  ctx.fillStyle=wg; ctx.fillRect(6,surfY,W-12,H-surfY);
+  // Floor tiles through water
+  ctx.strokeStyle='rgba(255,255,255,.048)'; ctx.lineWidth=.45;
+  for(let x=6;x<W-6;x+=22){ ctx.beginPath(); ctx.moveTo(x,surfY); ctx.lineTo(x,H); ctx.stroke(); }
+  for(let y=surfY;y<H;y+=22){ ctx.beginPath(); ctx.moveTo(6,y); ctx.lineTo(W-6,y); ctx.stroke(); }
+  // T-marks
+  for(let i=1;i<4;i++){
+    const lx=6+(W-12)*(i/4);
+    ctx.strokeStyle='rgba(28,75,160,.28)'; ctx.lineWidth=2.8;
+    ctx.beginPath(); ctx.moveTo(lx,H-7); ctx.lineTo(lx,H-20); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(lx-7,H-20); ctx.lineTo(lx+7,H-20); ctx.stroke();
+  }
+  // Lane ropes
+  const lanes=4;
+  for(let i=1;i<lanes;i++){
+    const lx=6+(W-12)*(i/lanes);
+    ctx.strokeStyle='rgba(150,95,35,.18)'; ctx.lineWidth=.75;
+    ctx.beginPath(); ctx.moveTo(lx,surfY); ctx.lineTo(lx,H); ctx.stroke();
+    for(let y=surfY+5;y<H;y+=11){
+      ctx.beginPath(); ctx.arc(lx+Math.sin(y*.3+simT*.18)*.4,y,3.2,0,Math.PI*2);
+      ctx.fillStyle=i%2===0?'rgba(215,55,55,.58)':'rgba(215,175,38,.58)'; ctx.fill();
+      ctx.strokeStyle='rgba(0,0,0,.18)'; ctx.lineWidth=.45; ctx.stroke();
+    }
+  }
+
+  // FLOW: gentle filtered circulation (very slow, lane-by-lane)
+  for(let lane=0;lane<lanes;lane++){
+    const lx1=6+(W-12)*(lane/lanes);
+    const lx2=6+(W-12)*((lane+1)/lanes);
+    const dir=lane%2===0?1:-1;
+    for(let j=0;j<4;j++){
+      const ox=((simT*dir*4.5+j*((lx2-lx1)*.27)))%(lx2-lx1);
+      const x=lx1+ox, y=surfY+(H-surfY)*(.3+j*.12)+Math.sin(simT*.28+lane+j)*10;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+dir*11,y+Math.sin(x*.048)*.4);
+      ctx.strokeStyle=`rgba(155,218,255,${.045+Math.sin(j+simT*.22+lane)*.02})`; ctx.lineWidth=.72; ctx.stroke();
+    }
+  }
+  // Filter return bubbles from corners
+  [[8,H-12],[W-8,H-12]].forEach(([jx,jy])=>{
+    for(let t=0;t<1;t+=.1){
+      const bx=jx+(W*.5-jx)*t+Math.sin(t*8+simT)*3.5;
+      const by=jy+(surfY+10-jy)*t;
+      ctx.beginPath(); ctx.arc(bx,by,1.4+Math.sin(simT*1.2+t*4)*.45,0,Math.PI*2);
+      ctx.fillStyle=`rgba(195,232,255,${.06+Math.sin(simT*1.1+t*3.5)*.035})`; ctx.fill();
+    }
+  });
+  // Caustic light dancing on floor
+  for(let i=0;i<8;i++){
+    const cx2=10+(simT*6.5+i*W*.12)%(W-20);
+    const cy2=H-13+Math.sin(simT*.38+i)*4.5;
+    ctx.beginPath(); ctx.ellipse(cx2,cy2,13+Math.sin(simT*.58+i)*4.5,3.2+Math.sin(simT*.48+i)*1.2,Math.sin(simT*.18+i)*.5,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(195,242,255,${.055+Math.sin(simT+i)*.025})`; ctx.lineWidth=.72; ctx.stroke();
+  }
+  // Very gentle surface ripple
+  ctx.beginPath(); ctx.moveTo(6,surfY);
+  for(let x=6;x<=W-6;x+=5) ctx.lineTo(x,surfY+Math.sin(x*.04+simT*.55)*.65+Math.sin(x*.022-simT*.38)*.45);
+  ctx.strokeStyle='rgba(195,238,255,.32)'; ctx.lineWidth=1.1; ctx.stroke();
+  ctx.fillStyle='rgba(195,238,255,.42)'; ctx.font='bold 9px Share Tech Mono';
+  ctx.fillText('SWIMMING POOL  2m  Indoor  Filtered Circulation',12,surfY-22);
+}
+
+// ══════════════════════════════════════════════════════
+//  MICRO WATER BODY  — petri dish, 50 μm scale
+//  Brownian motion, slow circular current, micro-organisms
+// ══════════════════════════════════════════════════════
+function drawMicroWorld(W,H,surfY){
+  // Dark microscope background
+  ctx.fillStyle='#03050a'; ctx.fillRect(0,0,W,H);
+  // Vignette
+  const vig=ctx.createRadialGradient(W*.5,H*.5,H*.2,W*.5,H*.5,H*.68);
+  vig.addColorStop(0,'transparent'); vig.addColorStop(1,'rgba(0,0,0,.84)');
+  ctx.fillStyle=vig; ctx.fillRect(0,0,W,H);
+  // Lab bench edges
+  ctx.fillStyle='rgba(25,18,10,.45)';
+  ctx.fillRect(0,0,W*.06,H); ctx.fillRect(W*.94,0,W*.06,H);
+  ctx.fillRect(0,0,W,H*.05); ctx.fillRect(0,H*.95,W,H*.05);
+
+  const dishR=Math.min(W,H)*.43, cx=W*.5, cy=H*.5;
+
+  // Petri dish plastic rim
+  ctx.beginPath(); ctx.arc(cx,cy,dishR+8,0,Math.PI*2);
+  ctx.strokeStyle='rgba(130,150,172,.22)'; ctx.lineWidth=10; ctx.stroke();
+  // Glass edge glint
+  ctx.beginPath(); ctx.arc(cx,cy,dishR+2,Math.PI*1.05,Math.PI*1.82);
+  ctx.strokeStyle='rgba(215,232,255,.18)'; ctx.lineWidth=3.5; ctx.stroke();
+  // Inner ring
+  ctx.beginPath(); ctx.arc(cx,cy,dishR,0,Math.PI*2);
+  ctx.strokeStyle='rgba(95,155,205,.2)'; ctx.lineWidth=2; ctx.stroke();
+
+  // ── WATER INSIDE DISH ──
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx,cy,dishR-2,0,Math.PI*2); ctx.clip();
+
+  // Water gradient
+  const wg=ctx.createRadialGradient(cx*.88,cy*.88,0,cx,cy,dishR);
+  wg.addColorStop(0,'#1a3c56'); wg.addColorStop(.52,'#0e2438'); wg.addColorStop(1,'#05101e');
+  ctx.fillStyle=wg; ctx.fillRect(0,0,W,H);
+
+  // Reticle grid
+  ctx.strokeStyle='rgba(0,165,248,.042)'; ctx.lineWidth=.48;
+  const gs=20;
+  for(let x=cx%gs;x<W;x+=gs){ ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for(let y=cy%gs;y<H;y+=gs){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  // Crosshairs
+  ctx.strokeStyle='rgba(0,195,255,.12)'; ctx.lineWidth=.75;
+  ctx.beginPath(); ctx.moveTo(cx,0); ctx.lineTo(cx,H); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(W,cy); ctx.stroke();
+  // Concentric guide rings
+  [dishR*.25,dishR*.5,dishR*.75].forEach(r=>{
+    ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2);
+    ctx.strokeStyle='rgba(0,175,252,.038)'; ctx.lineWidth=.45; ctx.stroke();
+  });
+
+  // SLOW CIRCULAR MACRO-CURRENT
+  const numPts=22;
+  for(let i=0;i<numPts;i++){
+    const a1=(i/numPts)*Math.PI*2+simT*.055, a2=((i+1)/numPts)*Math.PI*2+simT*.055;
+    const r=dishR*.58;
+    ctx.beginPath(); ctx.moveTo(cx+Math.cos(a1)*r, cy+Math.sin(a1)*r*.72);
+    ctx.lineTo(cx+Math.cos(a2)*r, cy+Math.sin(a2)*r*.72);
+    ctx.strokeStyle=`rgba(38,148,218,${.065+Math.sin(a1*3)*.028})`; ctx.lineWidth=.85; ctx.stroke();
+  }
+  // Current arrowhead
+  const arrA=simT*.055;
+  const ax=cx+Math.cos(arrA)*dishR*.58, ay=cy+Math.sin(arrA)*dishR*.58*.72;
+  ctx.beginPath(); ctx.moveTo(ax,ay);
+  ctx.lineTo(ax-Math.cos(arrA-.36)*6.5, ay-Math.sin(arrA-.36)*6.5);
+  ctx.lineTo(ax-Math.cos(arrA+.36)*6.5, ay-Math.sin(arrA+.36)*6.5);
+  ctx.closePath(); ctx.fillStyle='rgba(55,155,225,.15)'; ctx.fill();
+
+  // BROWNIAN MOTION PARTICLES
+  for(let i=0;i<26;i++){
+    const ph=simT*.48+i*.63;
+    const r=dishR*(.07+Math.abs(Math.sin(i*.72))*.38);
+    const ang=ph+i*.42;
+    const wx=Math.sin(ph*2.1+i)*5.5, wy=Math.cos(ph*1.7+i*1.3)*4.8;
+    const px=cx+Math.cos(ang)*r+wx, py=cy+Math.sin(ang)*r*.76+wy;
+    // Particle dot
+    ctx.beginPath(); ctx.arc(px,py,1.3+Math.sin(ph)*.45,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,208,255,${.17+Math.sin(ph)*.07})`; ctx.shadowColor='rgba(0,200,255,.4)'; ctx.shadowBlur=3; ctx.fill(); ctx.shadowBlur=0;
+    // Short trail
+    const ta=ang-.12;
+    ctx.beginPath(); ctx.moveTo(px,py);
+    ctx.lineTo(cx+Math.cos(ta)*r+wx*.55, cy+Math.sin(ta)*r*.76+wy*.55);
+    ctx.strokeStyle=`rgba(0,185,238,${.065+Math.sin(ph)*.032})`; ctx.lineWidth=.75; ctx.stroke();
+  }
+
+  // MICROORGANISMS (elongated + flagella)
+  for(let i=0;i<7;i++){
+    const mph=simT*.22+i*1.1;
+    const mr=dishR*(.12+Math.sin(i*.82)*.24);
+    const mang=mph*.28+i*.72;
+    const mx=cx+Math.cos(mang)*mr+Math.sin(mph*1.2)*.4;
+    const my=cy+Math.sin(mang)*mr*.72+Math.cos(mph*.9)*.4;
+    ctx.beginPath(); ctx.ellipse(mx,my,4.5,2.2,mang,0,Math.PI*2);
+    ctx.fillStyle=`rgba(75,198,115,${.11+Math.sin(mph)*.04})`; ctx.fill();
+    // Flagellum
+    ctx.beginPath(); ctx.moveTo(mx,my);
+    for(let t=0;t<=1;t+=.14){
+      ctx.lineTo(mx-Math.cos(mang)*(t*10)+Math.sin(mph+t*4.2)*3, my-Math.sin(mang)*(t*10)+Math.cos(mph+t*3.5)*3);
+    }
+    ctx.strokeStyle=`rgba(75,198,115,.07)`; ctx.lineWidth=.65; ctx.stroke();
+  }
+
+  ctx.restore(); // end dish clip
+
+  // Scale bar
+  ctx.fillStyle='rgba(175,228,255,.52)'; ctx.fillRect(W*.63,H*.9,40,2);
+  ctx.strokeStyle='rgba(175,228,255,.42)'; ctx.lineWidth=.9;
+  [[W*.63,H*.9],[W*.63+40,H*.9]].forEach(([x,y])=>{ ctx.beginPath(); ctx.moveTo(x,y-1.5); ctx.lineTo(x,y+1.5); ctx.stroke(); });
+  ctx.fillStyle='rgba(175,228,255,.48)'; ctx.font='8px Share Tech Mono';
+  ctx.fillText('50 \u03BCm',W*.63,H*.9-4);
+  ctx.fillStyle='rgba(0,200,255,.38)'; ctx.font='bold 8px Share Tech Mono';
+  ctx.fillText('\u00D7400',W*.86,H*.05);
+  ctx.fillStyle='rgba(0,200,255,.44)'; ctx.font='bold 9px Share Tech Mono';
+  ctx.fillText('MICRO WATER BODY  Brownian Motion  Slow Circular Current',W*.07,H*.055);
+}
+
+function drawWasteParticles(){
+  wasteParticles.forEach(w=>{
+    const pulse=0.7+0.3*Math.sin(w.phase);
+    const alpha=w.a*w.conc*pulse;
+    const speed=Math.sqrt(w.vx*w.vx+w.vy*w.vy)||1;
+    // Bright orange dot
+    ctx.beginPath(); ctx.arc(w.x,w.y,w.r*pulse,0,Math.PI*2);
+    ctx.fillStyle=envKey==='micro'?`rgba(255,130,20,${alpha*.9})`:`rgba(220,70,0,${alpha})`;
+    ctx.shadowColor='rgba(255,100,0,.65)'; ctx.shadowBlur=6; ctx.fill(); ctx.shadowBlur=0;
+    // Long velocity trail showing flow direction
+    const tlen=Math.min(55, speed*0.38+10);
+    ctx.beginPath(); ctx.moveTo(w.x,w.y);
+    ctx.lineTo(w.x-w.vx/speed*tlen, w.y-w.vy/speed*tlen);
+    ctx.strokeStyle=`rgba(255,150,30,${alpha*.55})`; ctx.lineWidth=1.3; ctx.stroke();
+  });
+}
+
+function drawWasteDestination(W,H,surfY){
+  if(!wasteDest.confidence>.05||!E) return;
+  const dx=wasteDest.x,dy=wasteDest.y;
+  let cx=0,cy=0,tc=0;
+  wasteParticles.forEach(w=>{cx+=w.x*w.conc;cy+=w.y*w.conc;tc+=w.conc;});
+  if(tc>0){cx/=tc;cy/=tc;}
+  ctx.setLineDash([4,6]);
+  ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(dx,dy);
+  ctx.strokeStyle=`rgba(255,215,0,${wasteDest.confidence*.5})`; ctx.lineWidth=1.2; ctx.stroke();
+  ctx.setLineDash([]);
+  const r=12*wasteDest.confidence;
+  ctx.beginPath(); ctx.arc(dx,dy,r,0,Math.PI*2);
+  ctx.strokeStyle=`rgba(255,215,0,${wasteDest.confidence*.6})`; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.fillStyle=`rgba(255,215,0,${wasteDest.confidence*.12})`; ctx.fill();
+  for(let i=1;i<=2;i++){
+    ctx.beginPath(); ctx.arc(dx,dy,r+i*10,0,Math.PI*2);
+    ctx.strokeStyle=`rgba(255,215,0,${(wasteDest.confidence*.2)/i})`; ctx.lineWidth=.7; ctx.stroke();
+  }
+  ctx.fillStyle=`rgba(255,215,0,${wasteDest.confidence*.8})`; ctx.font='8px Share Tech Mono';
+  ctx.fillText(`DEST [${(wasteDest.confidence*100).toFixed(0)}%]`,dx+r+4,dy-4);
+  ctx.fillText(`\u0394t=60s`,dx+r+4,dy+8);
+}
+
+function drawSLAMOverlay(W,H,surfY){
+  const progress=mission.progress, cols=6, rows=3;
+  for(let c=0;c<cols;c++){
+    for(let r=0;r<rows;r++){
+      if((r*cols+c)/(cols*rows)<progress){
+        const x=W*.04+c*(W*.92/cols), y=surfY-H*.38+r*(H*.36/rows);
+        ctx.fillStyle='rgba(176,96,255,.06)'; ctx.fillRect(x,y,W*.92/cols,H*.36/rows);
+        ctx.strokeStyle='rgba(176,96,255,.14)'; ctx.lineWidth=.5; ctx.strokeRect(x,y,W*.92/cols,H*.36/rows);
+        if(Math.random()>.85){ ctx.beginPath(); ctx.arc(x+Math.random()*(W*.92/cols),y+Math.random()*(H*.36/rows),1.5,0,Math.PI*2); ctx.fillStyle='rgba(176,96,255,.6)'; ctx.fill(); }
+      }
+    }
+  }
+  ctx.fillStyle='rgba(176,96,255,.5)'; ctx.font='9px Share Tech Mono';
+  ctx.fillText(`SLAM: ${bot.slamNodes} nodes | ${(progress*100).toFixed(0)}% mapped`,W*.04,H*.35+surfY*.1);
+}
+
+function renderIdle(){
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ctx.fillStyle='rgba(0,212,255,.03)'; ctx.fillRect(0,0,cv.width,cv.height);
+}
+
+
+function drawTrail(){
+  if(bot.trail.length<2) return;
+  for(let i=1;i<bot.trail.length;i++){
+    const t=i/bot.trail.length;
+    const p=bot.trail[i-1],c=bot.trail[i];
+    ctx.beginPath(); ctx.moveTo(p.px,p.py); ctx.lineTo(c.px,c.py);
+    const isW=c.mode==='water'||c.mode==='transition_down'||c.mode==='sampling';
+    ctx.strokeStyle=isW?`rgba(255,104,32,${t*.28})`:`rgba(0,212,255,${t*.22})`;
+    ctx.lineWidth=t<.5?.5:1; ctx.stroke();
+  }
+}
+
+function drawBot(W,H,surfY){
+  const{px,py}=botCanvasPos();
+  const isWater=bot.mode==='water'||bot.mode==='transition_down'||bot.mode==='sampling';
+
+  // Target line to waste (tracking phase)
+  if(bot.targetWaste&&mission.phase==='tracking'){
+    ctx.setLineDash([3,5]);
+    ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(bot.targetWaste.x,bot.targetWaste.y);
+    ctx.strokeStyle='rgba(176,96,255,.4)'; ctx.lineWidth=1; ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(bot.targetWaste.x,bot.targetWaste.y,6,0,Math.PI*2);
+    ctx.strokeStyle='rgba(176,96,255,.7)'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.fillStyle='rgba(176,96,255,.15)'; ctx.fill();
+    ctx.fillStyle='rgba(176,96,255,.6)'; ctx.font='7px Share Tech Mono';
+    ctx.fillText('NAV2 TGT',bot.targetWaste.x+8,bot.targetWaste.y-4);
+  }
+
+  // Glow
+  const gl=ctx.createRadialGradient(px,py,0,px,py,42);
+  gl.addColorStop(0,isWater?'rgba(255,104,32,.2)':'rgba(0,212,255,.16)');
+  gl.addColorStop(1,'transparent');
+  ctx.fillStyle=gl; ctx.beginPath(); ctx.arc(px,py,42,0,Math.PI*2); ctx.fill();
+
+  ctx.save(); ctx.translate(px,py);
+
+  // Body
+  ctx.beginPath(); ctx.ellipse(0,0,22,10,0,0,Math.PI*2);
+  ctx.fillStyle=isWater?'#1d2838':'#0e2238'; ctx.fill();
+  ctx.strokeStyle=isWater?'rgba(255,104,32,.9)':'rgba(0,212,255,.88)';
+  ctx.lineWidth=1.8; ctx.stroke();
+
+  // Nose
+  ctx.beginPath(); ctx.moveTo(22,0); ctx.lineTo(14,-7); ctx.lineTo(14,7); ctx.closePath();
+  ctx.fillStyle=isWater?'rgba(255,104,32,.65)':'rgba(0,212,255,.65)'; ctx.fill();
+
+  // Props
+  if(!bot.propFolded){
+    [[-24,-7],[24,-7],[-24,7],[24,7]].forEach(([ax,ay])=>{
+      ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(ax,ay);
+      ctx.strokeStyle='rgba(0,212,255,.25)'; ctx.lineWidth=1.2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(ax,ay,3.5,0,Math.PI*2);
+      ctx.fillStyle='#0a1e30'; ctx.fill();
+      ctx.strokeStyle='rgba(0,212,255,.4)'; ctx.lineWidth=1; ctx.stroke();
+      ctx.save(); ctx.translate(ax,ay); ctx.rotate(bot.propAngle*(ax<0?1:-1));
+      for(let b=0;b<2;b++){
+        ctx.save(); ctx.rotate(b*Math.PI);
+        ctx.beginPath(); ctx.ellipse(5,0,6,1.5,0,0,Math.PI*2);
+        ctx.fillStyle='rgba(0,212,255,.5)'; ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    });
+  } else {
+    [[-13,0],[13,0]].forEach(([ax,ay])=>{
+      ctx.save(); ctx.translate(ax,ay);
+      ctx.beginPath(); ctx.ellipse(0,0,7,3,0,0,Math.PI*2);
+      ctx.strokeStyle='rgba(255,104,32,.7)'; ctx.lineWidth=1.5; ctx.stroke();
+      ctx.rotate(bot.propAngle);
+      for(let b=0;b<3;b++){
+        ctx.save(); ctx.rotate(b*Math.PI*2/3);
+        ctx.beginPath(); ctx.ellipse(4,0,5,1.5,.2,0,Math.PI*2);
+        ctx.fillStyle='rgba(255,104,32,.55)'; ctx.fill();
+        ctx.restore();
+      }
+      for(let i=0;i<4;i++){
+        ctx.beginPath(); ctx.arc(-18-i*7+(Math.random()*4),(Math.random()-.5)*8,1.2+Math.random(),0,Math.PI*2);
+        ctx.fillStyle='rgba(0,200,255,.35)'; ctx.fill();
+      }
+      ctx.restore();
+    });
+  }
+
+  // Camera eye
+  ctx.beginPath(); ctx.arc(19,-8,3.5,0,Math.PI*2);
+  ctx.fillStyle='rgba(255,210,50,.95)';
+  ctx.shadowColor='#ffd600'; ctx.shadowBlur=8; ctx.fill(); ctx.shadowBlur=0;
+
+  // Mode badge
+  const modeStr={air:'UAV',water:'USV',sampling:'PID',transition_down:'TRANS',transition_up:'RTL'}[bot.mode]||'BOT';
+  ctx.font='bold 7px Orbitron,monospace'; ctx.textAlign='center';
+  ctx.fillStyle=isWater?'#ff8060':'#60e8ff';
+  ctx.fillText(modeStr,0,-17);
+  ctx.textAlign='left';
+
+  ctx.restore();
+
+  // Altitude/depth line to surface
+  ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(px,surfY);
+  ctx.strokeStyle=`rgba(${isWater?'255,104,32':'0,212,255'},.15)`;
+  ctx.lineWidth=1; ctx.setLineDash([3,5]); ctx.stroke(); ctx.setLineDash([]);
+
+  // Readout
+  ctx.fillStyle=isWater?'rgba(255,120,60,.65)':'rgba(0,212,255,.55)';
+  ctx.font='9px Share Tech Mono';
+  if(!isWater&&bot.altitude>.3) ctx.fillText(`${bot.altitude.toFixed(1)}m`,px+14,py-4);
+  if(isWater&&bot.depth>.02) ctx.fillText(`${bot.depth.toFixed(2)}m`,px+14,py+6);
+
+  // Mission progress bar
+  if(mission.active){
+    const bw=60,bx=px-30,by=py+22;
+    ctx.fillStyle='rgba(0,0,0,.4)'; ctx.fillRect(bx,by,bw,3);
+    const pcol=PHASE_CONFIG[mission.phase]?.color||'#00d4ff';
+    ctx.fillStyle=pcol; ctx.fillRect(bx,by,bw*mission.progress,3);
+    ctx.strokeStyle=`${pcol}44`; ctx.lineWidth=.5; ctx.strokeRect(bx,by,bw,3);
+  }
+}
+
+function drawHUD(W,H,surfY){
+  [[12,12],[W-12,12],[12,H-12],[W-12,H-12]].forEach(([cx2,cy2],i)=>{
+    const sx=i%2===1?-1:1,sy=i>1?-1:1;
+    ctx.beginPath(); ctx.moveTo(cx2+sx*14,cy2); ctx.lineTo(cx2,cy2); ctx.lineTo(cx2,cy2+sy*14);
+    ctx.strokeStyle='rgba(0,212,255,.2)'; ctx.lineWidth=1.5; ctx.stroke();
+  });
+  ctx.fillStyle='rgba(0,212,255,.28)'; ctx.font='8px Share Tech Mono';
+  ctx.fillText(`ROBOT VIEW | ${E?.name||'—'} | ${mission.phase.toUpperCase()}`,14,H-10);
+  if(mission.active){
+    ctx.fillStyle=PHASE_CONFIG[mission.phase]?.color||'#00d4ff';
+    ctx.fillText(`[${PHASE_CONFIG[mission.phase]?.physLabel||mission.phase}]`,W/2-120,H-10);
+  }
+  // Gazebo + YOLO status strip
+  if(GAZEBO.online){
+    ctx.fillStyle='rgba(0,255,136,.35)'; ctx.font='7px Share Tech Mono';
+    ctx.fillText(`⬡ GAZEBO: ${GAZEBO.world}  |  FLUID: ${GAZEBO.fluid}`,14,H-22);
+  }
+  if(yoloActive&&yoloDetections.length>0){
+    ctx.fillStyle='rgba(176,96,255,.55)'; ctx.font='7px Share Tech Mono';
+    ctx.fillText(`🔍 YOLO: ${yoloDetections.length} obj  ${yoloFPS}fps  /yolo/detections`,W*.45,H-22);
+  }
+  // Pollution % HUD
+  if(pollutionPct>0){
+    const col=pc(pollLevel);
+    ctx.font='bold 11px Orbitron,monospace';
+    ctx.fillStyle=col;
+    ctx.shadowColor=col; ctx.shadowBlur=8;
+    ctx.fillText(`POLL: ${pollutionPct.toFixed(1)}%`,W-120,18);
+    ctx.shadowBlur=0;
+  }
+}
+
+// ─── CAMERA FEED ───
+function drawCam(foamCov){
+  const W=cc.width,H=cc.height;
+  ccx.clearRect(0,0,W,H);
+  const isWater=bot.mode==='water'||bot.mode==='transition_down'||bot.mode==='sampling';
+
+  // ── REAL CAMERA FRAME (ROS2 + yolo_node) ────────────────────────────────
+  // When the ROS2 YOLO node is running it publishes /yolo/annotated_image.
+  // The backend JPEG-compresses it and serves it at /api/camera.
+  // We draw that real frame and return — no synthetic overlay needed.
+  if(_realCamAvail && _realCamImg && _realCamImg.complete && _realCamImg.naturalWidth > 0){
+    // Draw real annotated frame stretched to fill camera canvas
+    ccx.drawImage(_realCamImg, 0, 0, W, H);
+
+    // HUD strip — depth/alt telemetry over the real frame
+    ccx.fillStyle='rgba(0,0,0,.55)';
+    ccx.fillRect(0, H-18, W, 18);
+    ccx.fillStyle='rgba(0,212,255,.9)';
+    ccx.font='7px Share Tech Mono';
+    if(isWater){
+      ccx.fillText(`DEPTH:${bot.depth.toFixed(2)}m  TURB:${turbidity.toFixed(3)}  /yolo/annotated_image`,5,H-5);
+    } else {
+      ccx.fillText(`ALT:${bot.altitude.toFixed(1)}m  /yolo/annotated_image [ROS2 LIVE]`,5,H-5);
+    }
+
+    // Real detection count badge top-right
+    if(_realCamDets.length>0){
+      const badge=`${_realCamDets.length} det`;
+      ccx.fillStyle='rgba(176,96,255,.85)';
+      ccx.fillRect(W-50, 2, 48, 13);
+      ccx.fillStyle='#fff'; ccx.font='bold 7px Share Tech Mono';
+      ccx.fillText(badge, W-47, 12);
+    }
+
+    // Scanlines effect to match UI aesthetic
+    for(let y=0;y<H;y+=3){ccx.fillStyle='rgba(0,0,0,.03)';ccx.fillRect(0,y,W,1);}
+    return;   // ← real frame rendered, skip all synthetic drawing below
+  }
+  // ── END REAL CAMERA ──────────────────────────────────────────────────────
+
+  if(!mission.active&&bot.trail.length===0){
+    ccx.fillStyle='#000'; ccx.fillRect(0,0,W,H);
+    ccx.fillStyle='rgba(0,212,255,.2)'; ccx.font='9px Share Tech Mono'; ccx.textAlign='center';
+    ccx.fillText('CAMERA STANDBY',W/2,H/2); ccx.textAlign='left'; return;
+  }
+
+  if(isWater){
+    const ug=ccx.createLinearGradient(0,0,0,H);
+    ug.addColorStop(0,'#032035'); ug.addColorStop(1,'#010c1a');
+    ccx.fillStyle=ug; ccx.fillRect(0,0,W,H);
+    ccx.fillStyle=`rgba(60,40,0,${turbidity*.35})`; ccx.fillRect(0,0,W,H);
+    for(let i=0;i<18;i++){
+      const px=(simT*14+i*41)%W,py=(simT*5+i*27)%H;
+      ccx.beginPath(); ccx.arc(px,py,1.1,0,Math.PI*2);
+      ccx.fillStyle='rgba(60,140,210,.15)'; ccx.fill();
+    }
+    if(pollRatio>.18){
+      for(let i=0;i<5;i++){
+        const cx2=28+i*42+(Math.sin(simT+i)*14),cy2=40+i*11+(Math.cos(simT*.8+i)*10);
+        const cg=ccx.createRadialGradient(cx2,cy2,0,cx2,cy2,24);
+        cg.addColorStop(0,`rgba(140,85,0,${pollRatio*.4})`); cg.addColorStop(1,'transparent');
+        ccx.fillStyle=cg; ccx.beginPath(); ccx.arc(cx2,cy2,24,0,Math.PI*2); ccx.fill();
+      }
+    }
+    // PID depth indicator
+    if(mission.phase==='sampling'){
+      const pidErr=Math.abs(bot.pid.prevErr);
+      ccx.fillStyle=`rgba(255,215,0,${0.3+pidErr*.5})`;
+      ccx.font='8px Share Tech Mono';
+      ccx.fillText(`PID ERR: ${pidErr.toFixed(3)}m`,4,12);
+      ccx.fillText(`∫: ${bot.pid.integral.toFixed(3)}`,4,22);
+    }
+    ccx.fillStyle='rgba(0,212,255,.5)'; ccx.font='8px Share Tech Mono';
+    ccx.fillText(`DEPTH: ${bot.depth.toFixed(2)}m  TURB: ${turbidity.toFixed(3)}`,6,H-5);
+  } else {
+    const ag=ccx.createLinearGradient(0,0,0,H);
+    ag.addColorStop(0,'#6aa8c8'); ag.addColorStop(.54,'#3478a8');
+    ag.addColorStop(.55,E?.waterColor||'#0d3d72'); ag.addColorStop(1,'#041828');
+    ccx.fillStyle=ag; ccx.fillRect(0,0,W,H);
+    ccx.fillStyle=E?.bankColor||'#1a2e14'; ccx.fillRect(0,H*.84,W,H*.16);
+    if(foamCov>.04){
+      for(let i=0;i<Math.ceil(18*foamCov);i++){
+        const fx=10+Math.sin(simT*1.1+i*2.3)*65+i*12;
+        const fy=H*.57+Math.cos(simT+i)*8+i*1.5;
+        const fr=4+Math.sin(i+simT*.5)*4;
+        ccx.beginPath(); ccx.arc(fx%W,fy,fr,0,Math.PI*2);
+        ccx.fillStyle=`rgba(255,210,0,${foamCov*.85})`; ccx.fill();
+      }
+    }
+    // Optical flow vectors
+    if(mission.phase==='surveying'){
+      for(let i=0;i<8;i++){
+        const fx=(W*.1+i*(W*.8/7));
+        const fy=H*.5+Math.sin(simT+i)*.15*H;
+        const vlen=12+E.flow.vx*20;
+        ccx.beginPath(); ccx.moveTo(fx,fy); ccx.lineTo(fx+vlen,fy+E.flow.vy*15);
+        ccx.strokeStyle='rgba(176,96,255,.5)'; ccx.lineWidth=1.2; ccx.stroke();
+        ccx.beginPath(); ccx.arc(fx,fy,2,0,Math.PI*2);
+        ccx.fillStyle='rgba(176,96,255,.7)'; ccx.fill();
+      }
+      ccx.fillStyle='rgba(176,96,255,.5)'; ccx.font='7px Share Tech Mono';
+      ccx.fillText('OPTICAL FLOW →',4,12);
+    }
+    // SLAM grid overlay
+    if(mission.phase==='classifying'){
+      const prog=mission.progress;
+      for(let c=0;c<4;c++){
+        for(let r=0;r<3;r++){
+          if((r*4+c)/(4*3)<prog){
+            ccx.strokeStyle='rgba(176,96,255,.3)'; ccx.lineWidth=.5;
+            ccx.strokeRect(c*(W/4),r*(H/3),W/4,H/3);
+          }
+        }
+      }
+      ccx.fillStyle='rgba(176,96,255,.6)'; ccx.font='7px Share Tech Mono';
+      ccx.fillText(`SLAM ${(prog*100).toFixed(0)}%`,4,12);
+    }
+    // Waste destination arrow in camera view
+    if(traceActive||mission.phase==='tracking'){
+      ccx.fillStyle='rgba(255,215,0,.5)'; ccx.font='7px Share Tech Mono';
+      const dir=E.flow.vx>0?'→ DOWNSTREAM':E.flow.vx<0?'← UPSTREAM':'↓ VERTICAL';
+      ccx.fillText(`WASTE TRACE: ${dir}`,4,H-15);
+      ccx.fillText(`DEST CONF: ${(wasteDest.confidence*100).toFixed(0)}%`,4,H-5);
+    }
+    // Detection box
+    if(pollRatio>.1&&(mission.phase==='surveying'||mission.phase==='tracking'||mission.phase==='classifying')){
+      const col=pc(pollLevel);
+      const bx=14,by=H*.45,bw=W-28,bh=H*.3;
+      ccx.strokeStyle=col; ccx.lineWidth=1.5; ccx.strokeRect(bx,by,bw,bh);
+      [[bx,by],[bx+bw,by],[bx,by+bh],[bx+bw,by+bh]].forEach(([cx3,cy3],j)=>{
+        const sx=j%2===1?-1:1,sy=j>1?-1:1;
+        ccx.beginPath(); ccx.moveTo(cx3+sx*9,cy3); ccx.lineTo(cx3,cy3); ccx.lineTo(cx3,cy3+sy*9);
+        ccx.strokeStyle=col; ccx.lineWidth=2.2; ccx.stroke();
+      });
+      ccx.fillStyle=col; ccx.font='bold 8px Share Tech Mono';
+      ccx.fillText(`${pollLevel}  conf:${confidence.toFixed(2)}  poll:${pollutionPct.toFixed(1)}%`,bx+3,by-3);
+    }
+    ccx.fillStyle='rgba(0,212,255,.4)'; ccx.font='7px Share Tech Mono';
+    ccx.fillText(`ALT:${bot.altitude.toFixed(1)}m`,5,H-4);
+  }
+  for(let y=0;y<H;y+=3){ccx.fillStyle='rgba(0,0,0,.035)';ccx.fillRect(0,y,W,1);}
+  const vg=ccx.createRadialGradient(W/2,H/2,H*.2,W/2,H/2,H*.65);
+  vg.addColorStop(0,'transparent'); vg.addColorStop(1,'rgba(0,0,0,.42)');
+  ccx.fillStyle=vg; ccx.fillRect(0,0,W,H);
+  ccx.strokeStyle='rgba(0,212,255,.09)'; ccx.lineWidth=.5;
+  ccx.beginPath(); ccx.moveTo(W/2,0); ccx.lineTo(W/2,H); ccx.moveTo(0,H/2); ccx.lineTo(W,H/2); ccx.stroke();
+  // YOLO detection bounding boxes on camera feed
+  drawYOLOCamBoxes();
+}
+
+// ─── FORECAST CHART ───
+function drawLSTM(){
+  const lc=document.getElementById('lstmcv');
+  const lx=lc.getContext('2d');
+  const lW=lc.width,lH=lc.height;
+  lx.clearRect(0,0,lW,lH);
+  if(lstmPts.length<2) return;
+  const step=lW/(lstmPts.length-1);
+  const pts=lstmPts.map((v,i)=>({x:i*step,y:lH-(v)*lH*.88+1}));
+  const ag=lx.createLinearGradient(0,0,0,lH);
+  ag.addColorStop(0,alarmOn?'rgba(255,104,32,.18)':'rgba(0,212,255,.15)');
+  ag.addColorStop(1,'rgba(0,0,0,.01)');
+  lx.beginPath(); lx.moveTo(pts[0].x,lH);
+  pts.forEach(p=>lx.lineTo(p.x,p.y));
+  lx.lineTo(pts[pts.length-1].x,lH); lx.closePath();
+  lx.fillStyle=ag; lx.fill();
+  lx.beginPath(); pts.forEach((p,i)=>i===0?lx.moveTo(p.x,p.y):lx.lineTo(p.x,p.y));
+  lx.strokeStyle=alarmOn?'var(--orange)':'var(--teal)'; lx.lineWidth=1.5;
+  lx.shadowColor=lx.strokeStyle; lx.shadowBlur=3; lx.stroke(); lx.shadowBlur=0;
+  const th=lH-(0.5)*lH*.88;
+  lx.setLineDash([2,4]); lx.strokeStyle='rgba(255,104,32,.3)'; lx.lineWidth=1;
+  lx.beginPath(); lx.moveTo(0,th); lx.lineTo(lW,th); lx.stroke(); lx.setLineDash([]);
+  const lp2=pts[pts.length-1];
+  lx.beginPath(); lx.arc(lp2.x,lp2.y,3,0,Math.PI*2);
+  lx.fillStyle='#ffd600'; lx.shadowColor='#ffd600'; lx.shadowBlur=6; lx.fill(); lx.shadowBlur=0;
+}
+
+// ─── UI UPDATE ───
+function updateUI(){
+  document.getElementById('t-alt').textContent=bot.altitude.toFixed(2)+'m';
+  document.getElementById('t-dep').textContent=bot.depth.toFixed(3)+'m';
+  document.getElementById('t-dep').style.color=bot.depth>.1?'var(--orange)':'var(--dim)';
+  document.getElementById('t-spd').textContent=bot.speed.toFixed(3)+'m/s';
+  const bat=bot.battery;
+  document.getElementById('t-bat').textContent=bat.toFixed(0)+'%';
+  document.getElementById('t-bat').style.color=bat>50?'var(--green)':bat>25?'var(--yellow)':'var(--orange)';
+  document.getElementById('t-buoy').textContent=bot.buoyForce.toFixed(2)+'N';
+  document.getElementById('t-prop').textContent=bot.propFolded?'FOLDED (MARINE)':'EXTENDED (QUAD)';
+  document.getElementById('t-prop').style.color=bot.propFolded?'var(--orange)':'var(--green)';
+  document.getElementById('t-flow').textContent=E?`vx=${E.flow.vx.toFixed(3)} vy=${E.flow.vy.toFixed(3)}`:'—';
+  document.getElementById('t-rvel').textContent=bot.vx.toFixed(3)+','+bot.vy.toFixed(3)+'m/s';
+  document.getElementById('tplus').textContent=
+    Math.floor(missionT/60).toString().padStart(2,'0')+':'+Math.floor(missionT%60).toString().padStart(2,'0');
+
+  const col=pc(pollLevel);
+  const fp=Math.min(100,foamCov*100);
+  document.getElementById('b-foam').style.width=fp+'%'; document.getElementById('b-foam').style.background=col;
+  document.getElementById('v-foam').textContent=fp.toFixed(1)+'%'; document.getElementById('v-foam').style.color=col;
+  document.getElementById('b-turb').style.width=Math.min(100,turbidity*100)+'%';
+  document.getElementById('v-turb').textContent=turbidity.toFixed(3);
+  document.getElementById('b-conf').style.width=Math.min(100,confidence*100)+'%';
+  document.getElementById('v-conf').textContent=confidence.toFixed(3);
+  const pb=document.getElementById('poll-badge');
+  pb.textContent=pollLevel; pb.style.color=col; pb.style.textShadow=`0 0 12px ${col}`;
+
+  // Pollution % display
+  const pctEl=document.getElementById('poll-pct');
+  pctEl.textContent=pollutionPct.toFixed(1)+'%';
+  pctEl.style.color=col; pctEl.style.textShadow=`0 0 14px ${col}`;
+}
+
+function pc(l){return l==='HIGH'?'#ff6820':l==='MEDIUM'?'#ffd600':'#00ff88';}
+
+function flashMode(txt,col){
+  const el=document.getElementById('mf');
+  el.textContent=txt; el.style.color=col; el.style.borderColor=col;
+  el.style.textShadow=`0 0 14px ${col}`; el.style.background=`${col}18`;
+  el.style.opacity='1';
+  setTimeout(()=>el.style.opacity='0',2200);
+}
+
+const logbox=document.getElementById('logbox');
+function log(msg,cls='li'){
+  const t=`[${Math.floor(missionT/60).toString().padStart(2,'0')}:${Math.floor(missionT%60).toString().padStart(2,'0')}]`;
+  const d=document.createElement('div'); d.className=`ll ${cls}`; d.textContent=`${t} ${msg}`;
+  logbox.appendChild(d); logbox.scrollTop=logbox.scrollHeight;
+  if(logbox.children.length>180) logbox.removeChild(logbox.firstChild);
+}
+
+document.getElementById('user-input').addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();handleUserInput();}
+});
+
+document.getElementById('b-run').addEventListener('click',()=>{
+  if(mission.active){running=true;log('▶ RESUMED','lo');}
+  else log('⚠ No active mission.','lw');
+  document.getElementById('b-run').classList.add('on');
+  document.getElementById('b-pause').classList.remove('on');
+});
+document.getElementById('b-pause').addEventListener('click',()=>{
+  running=false;
+  document.getElementById('b-pause').classList.add('on');
+  document.getElementById('b-run').classList.remove('on');
+  log('⏸ PAUSED','lw');
+});
+document.getElementById('b-abort').addEventListener('click',()=>{
+  mission.active=false; running=false; autoQueue=[];
+  bot.mode='idle'; bot.altitude=0; bot.depth=0; bot.propFolded=false;
+  document.getElementById('auto-btn').classList.remove('on');
+  resetCmdButtons();
+  document.getElementById('status-dot').className='';
+  document.getElementById('status-lbl').textContent='MISSION ABORTED';
+  document.getElementById('status-lbl').style.color='var(--orange)';
+  document.getElementById('state-lbl').textContent='ABORTED';
+  document.getElementById('b-run').classList.add('on');
+  document.getElementById('b-pause').classList.remove('on');
+  document.getElementById('rec-dot').style.animation='none';
+  document.getElementById('rec-lbl').textContent='STANDBY';
+  document.getElementById('rec-lbl').style.color='var(--dim)';
+  log('■ MISSION ABORTED','lh');
+});
+
+function loop(ts){
+  if(!lastTs) lastTs=ts;
+  const dt=Math.min((ts-lastTs)/1000,.05); lastTs=ts;
+  // Always advance world time and physics — not just during missions
+  simT+=dt;
+  if(E){
+    updateWasteParticles(dt);
+    updateWasteDestination();
+    // Foam drift even outside missions
+    const W=cv.width;
+    foam.forEach(f=>{
+      f.x+=(f.vx+E.flow.vx*.7)*dt*10;
+      f.phase+=dt*.55;
+      if(f.x>W*.95||f.x<W*.03){
+        const p=E.plumes[0];
+        f.x=p.rx*W+(Math.random()-.5)*p.r;
+      }
+    });
+  }
+  if(running&&mission.active) update(dt);
+  recTick();
+  render();
+  drawLSTM();
+  // Poll real camera frame + detections from ROS2 backend (async, throttled)
+  pollRealCamera(ts);
+  requestAnimationFrame(loop);
+}
+
+log('🤖 AMPHIBOT v5 READY — Robot-centric physics mission control','lo');
+log('📡 Phases: launch(PX4 SITL) → hover(camera+optical flow) → classify(SLAM) → dive(buoyancy) → track(Nav2) → sample(PID) → surface(auto return)','ld');
+log('⚡ Click AUTO FULL MISSION for autonomous end-to-end robot operation','lp');
+log('🌊 Waste particles dynamically drift with water velocity — robot traces destination','ld');
+
+// ══════════════════════════════════════════════════
+// RESULTS RECORDER — passive, never touches update()
+// ══════════════════════════════════════════════════
+const REC={series:[],phases:[],waste:[],detections:[],_lastSec:-1};
+
+// Garbage type classifier based on real sensor values
+function classifyGarbage(){
+  if(!E||pollutionPct<2) return [];
+  const out=[];
+  const foam_pct=foamCov*100;
+  const turb_pct=turbidity*100;
+  const poll=pollutionPct;
+
+  // Each entry: type, icon, what (plain english what it is), source (where it comes from), risk, conf, color
+  if(foam_pct>15)
+    out.push({
+      type:'Surfactant Foam',
+      icon:'🧴',
+      what:'White or yellowish foam floating on the water surface, formed by detergent chemicals that lower surface tension.',
+      source:'Household detergents, industrial cleaning agents, and sewage discharge entering the waterway.',
+      risk:'Blocks sunlight and oxygen exchange; toxic to fish gills and aquatic insects.',
+      conf:Math.min(99,foam_pct*2).toFixed(0),
+      color:'#ffd600'
+    });
+
+  if(poll>50)
+    out.push({
+      type:'Macro Plastics',
+      icon:'🛍️',
+      what:'Visible plastic items — bottles, bags, wrappers, and packaging larger than 5mm drifting or submerged.',
+      source:'Improper solid waste disposal, storm drains, and riverbank littering.',
+      risk:'Entangles aquatic animals; breaks down into microplastics over time; persists for 400+ years.',
+      conf:Math.min(99,poll*0.9).toFixed(0),
+      color:'#ff6820'
+    });
+
+  if(poll>20&&poll<=50)
+    out.push({
+      type:'Microplastics',
+      icon:'🔬',
+      what:'Plastic fragments smaller than 5mm, invisible to naked eye, suspended throughout the water column.',
+      source:'Degraded plastic waste, synthetic textile fibres, and cosmetic microbeads.',
+      risk:'Ingested by fish and enters food chain; carries persistent organic pollutants.',
+      conf:Math.min(99,poll*1.2).toFixed(0),
+      color:'#b060ff'
+    });
+
+  if(turb_pct>30)
+    out.push({
+      type:'Suspended Sediment',
+      icon:'🌫️',
+      what:'Fine soil, clay, and silt particles suspended in water, making it murky and brown.',
+      source:'Soil erosion from construction sites, agricultural runoff, and disturbed riverbanks.',
+      risk:'Smothers fish eggs and benthic organisms; reduces light penetration; clogs fish gills.',
+      conf:Math.min(99,turb_pct*0.8).toFixed(0),
+      color:'#c87830'
+    });
+
+  if(turb_pct>15&&foam_pct>5)
+    out.push({
+      type:'Organic Waste',
+      icon:'🍃',
+      what:'Decomposing plant matter, food waste, and animal byproducts releasing nutrients and consuming oxygen.',
+      source:'Agricultural runoff, sewage overflow, and decaying vegetation from upstream.',
+      risk:'Causes eutrophication — excessive nutrient load triggers algae blooms and oxygen depletion.',
+      conf:Math.min(99,(turb_pct+foam_pct)*0.5).toFixed(0),
+      color:'#88cc44'
+    });
+
+  if(envKey==='river'&&poll>10)
+    out.push({
+      type:'Industrial Effluent',
+      icon:'🏭',
+      what:'Liquid waste discharged from factories containing heavy metals, solvents, and chemical byproducts.',
+      source:'Upstream manufacturing plants, textile dyeing units, and metal processing facilities.',
+      risk:'Heavy metals (lead, mercury, arsenic) bioaccumulate; some compounds are carcinogenic.',
+      conf:Math.min(99,poll*0.85).toFixed(0),
+      color:'#ff2d55'
+    });
+
+  if(envKey==='dam'&&poll>5)
+    out.push({
+      type:'Chemical Discharge',
+      icon:'⚗️',
+      what:'Concentrated chemical compounds — acids, alkalis, or synthetic compounds — altering water pH and chemistry.',
+      source:'Reservoir management chemicals, anti-fouling agents, and upstream industrial spills.',
+      risk:'Rapid pH change kills fish and invertebrates; some compounds resist natural breakdown.',
+      conf:Math.min(99,poll*0.95).toFixed(0),
+      color:'#ff6820'
+    });
+
+  if(envKey==='pool'&&poll>5)
+    out.push({
+      type:'Algal Bloom',
+      icon:'🦠',
+      what:'Dense overgrowth of algae or cyanobacteria forming green or blue-green mats on the water surface.',
+      source:'Excess nitrogen and phosphorus from fertilisers and untreated sewage promoting algae growth.',
+      risk:'Produces cyanotoxins harmful to humans, pets and livestock; depletes dissolved oxygen overnight.',
+      conf:Math.min(99,poll*1.1).toFixed(0),
+      color:'#00cc66'
+    });
+
+  if(poll<20&&turb_pct<20&&poll>2)
+    out.push({
+      type:'Light Surface Debris',
+      icon:'🍂',
+      what:'Scattered lightweight waste — leaves, paper, small packaging — floating on the water surface.',
+      source:'Wind-carried litter, storm runoff, and nearby human activity along the water body.',
+      risk:'Low immediate toxicity but accumulates; provides substrate for bacteria and insect breeding.',
+      conf:Math.min(99,poll*2).toFixed(0),
+      color:'#8ecce0'
+    });
+
+  return out;
+}
+
+// Location string from canvas X% and env depth
+function botLocationStr(){
+  if(!E||!cv.width) return '—';
+  const xPct=(bot.x/cv.width*100).toFixed(1);
+  const envName=E.name;
+  if(envKey==='river')  return `${xPct}% downstream, depth ${bot.depth.toFixed(2)}m`;
+  if(envKey==='dam')    return `${xPct}% horizontal, ${bot.depth.toFixed(2)}m below surface`;
+  if(envKey==='lake')   return `${xPct}% across lake, ${bot.depth.toFixed(2)}m depth`;
+  if(envKey==='pool')   return `${xPct}% pool position, ${bot.depth.toFixed(2)}m depth`;
+  if(envKey==='micro')  return `${xPct}% micro-body, ${bot.depth.toFixed(4)}m depth`;
+  return `X=${xPct}%, depth=${bot.depth.toFixed(2)}m`;
+}
+function sourceLocationStr(){
+  if(!E||!cv.width) return '—';
+  const xPct=(wasteSourceXY.x/cv.width*100).toFixed(1);
+  if(envKey==='river') return `${xPct}% downstream from entry`;
+  if(envKey==='dam')   return `${xPct}% across reservoir wall`;
+  return `${xPct}% across ${E.name}`;
+}
+function destLocationStr(){
+  if(!E||!cv.width||!wasteDest.confidence) return '—';
+  const xPct=(wasteDest.x/cv.width*100).toFixed(1);
+  if(envKey==='river') return `${xPct}% downstream (60s drift)`;
+  if(envKey==='dam')   return `${xPct}% horizontal, ${((wasteDest.y-(cv.height*.4))/(cv.height*.6)*E.waterDepth).toFixed(1)}m deep`;
+  return `${xPct}% [conf:${(wasteDest.confidence*100).toFixed(0)}%]`;
+}
+
+function recTick(){
+  if(!mission.active||!E) return;
+  const sec=Math.floor(missionT);
+  if(sec===REC._lastSec) return;
+  REC._lastSec=sec;
+  REC.series.push({
+    t:sec, ph:mission.phase,
+    poll:+pollutionPct.toFixed(2),
+    turb:+(turbidity*100).toFixed(2),
+    foam:+(foamCov*100).toFixed(2),
+    conf:+(confidence*100).toFixed(1),
+    alt: +bot.altitude.toFixed(2),
+    dep: +bot.depth.toFixed(3),
+    spd: +bot.speed.toFixed(3),
+    bat: +bot.battery.toFixed(1),
+    rds: bot.readings, smp:bot.samples, slam:bot.slamNodes,
+    botX:+(bot.x/cv.width*100).toFixed(1),
+    srcX:+(wasteSourceXY.x/cv.width*100).toFixed(1),
+    dstX:+(wasteDest.x/cv.width*100).toFixed(1),
+    dstConf:+(wasteDest.confidence*100).toFixed(0),
+    rimgs: camImagesTotal,
+    rdist: +camDistTraveled.toFixed(2),
+    rspd: +robotSpeedActual.toFixed(3),
+    wflow: +waterFlowSpeed.toFixed(3),
+  });
+  if(REC.series.length>500) REC.series.shift();
+  // save garbage snapshot every 5s when pollution detected
+  if(sec%5===0&&pollutionPct>2){
+    const types=classifyGarbage();
+    if(types.length){
+      REC.detections.push({
+        t:sec, ph:mission.phase,
+        botLoc:botLocationStr(),
+        srcLoc:sourceLocationStr(),
+        dstLoc:destLocationStr(),
+        poll:+pollutionPct.toFixed(2),
+        lvl:pollLevel,
+        types:types.map(t=>({...t})),
+        disp:+(dispersionRate*100).toFixed(3),
+      });
+      if(REC.detections.length>100) REC.detections.shift();
+    }
+  }
+  // waste log every 5s
+  if(sec%5===0&&wasteParticles.length){
+    REC.waste.push({
+      t:sec,
+      botLoc:botLocationStr(),
+      srcX:+(wasteSourceXY.x/cv.width*100).toFixed(1),
+      dstX:+(wasteDest.x/cv.width*100).toFixed(1),
+      conf:+(wasteDest.confidence*100).toFixed(0),
+      disp:+(dispersionRate*100).toFixed(3),
+      dstLoc:destLocationStr(),
+    });
+    if(REC.waste.length>60) REC.waste.shift();
+  }
+}
+function recPhase(prev){
+  const sp=computeRobotSpeedProfile();
+  REC.phases.push({
+    phase:prev, dur:+mission.elapsed.toFixed(1),
+    poll:+pollutionPct.toFixed(2), lvl:pollLevel,
+    turb:+turbidity.toFixed(4), slam:bot.slamNodes,
+    rds:bot.readings, smp:bot.samples, bat:+bot.battery.toFixed(1),
+    botLoc:botLocationStr(), srcLoc:sourceLocationStr(),
+    types:classifyGarbage(),
+    rimgs: camImagesTotal,
+    rdist: +camDistTraveled.toFixed(2),
+    rspd: +sp.robotSpeed.toFixed(3),
+    wflow: +sp.flowMag.toFixed(3),
+    strategy: envKey ? (ENV_SPEED_PROFILE[envKey]||{}).strategy||'—' : '—',
+  });
+}
+
+// ══════════════════════════════
+// RESULTS MODAL
+// ══════════════════════════════
+function openResults(){
+  let ov=document.getElementById('rm-ov');
+  if(!ov){
+    ov=document.createElement('div');
+    ov.id='rm-ov';
+    ov.style.cssText='display:none;position:fixed;inset:0;background:rgba(1,9,22,.97);backdrop-filter:blur(6px);z-index:9999;flex-direction:column;overflow:hidden;font-family:Share Tech Mono,monospace;color:#8ecce0';
+    ov.innerHTML=`
+<style>
+#rm-ov{font-size:13px}
+#rm-ov *{box-sizing:border-box}
+.rmbar{background:#010c18;border-bottom:2px solid rgba(0,200,255,.25);display:flex;align-items:center;padding:0 16px;gap:8px;height:50px;flex-shrink:0}
+.rmtitle{font-family:Orbitron,monospace;font-weight:900;font-size:15px;color:#00d4ff;letter-spacing:4px;text-shadow:0 0 14px rgba(0,212,255,.5)}
+.rmvs{width:1px;height:24px;background:rgba(0,200,255,.25)}
+.rmtab{font-family:Orbitron,monospace;font-size:11px;letter-spacing:1px;padding:7px 13px;border:1px solid rgba(0,200,255,.35);background:transparent;color:#88c8e0;cursor:pointer;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%);transition:all .15s;text-transform:uppercase}
+.rmtab:hover{color:#c8eeff;border-color:rgba(0,212,255,.7);background:rgba(0,212,255,.08)}
+.rmtab.on{background:rgba(0,212,255,.18);color:#00d4ff;border-color:#00d4ff;box-shadow:0 0 12px rgba(0,212,255,.3);font-weight:bold}
+.rmcl{font-family:Orbitron,monospace;font-size:11px;letter-spacing:1px;padding:7px 13px;border:1px solid rgba(255,45,85,.5);color:#ff2d55;background:transparent;cursor:pointer;clip-path:polygon(4px 0,100% 0,calc(100% - 4px) 100%,0 100%)}
+.rmcl:hover{background:rgba(255,45,85,.15)}
+.rmpane{flex:1;overflow-y:auto;padding:16px 18px;display:none}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.g1{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:12px}
+.cd{background:rgba(3,16,30,.95);border:1px solid rgba(0,200,255,.22);padding:14px;position:relative;overflow:hidden}
+.cd::after{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(0,212,255,.4),transparent)}
+.ct{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:#88c8e0;margin-bottom:10px;font-weight:bold}
+.bigv{font-family:Orbitron,monospace;font-size:2rem;font-weight:900;line-height:1}
+.bigu{font-size:12px;color:#88c8e0;letter-spacing:1px;margin-top:4px}
+.rw{display:flex;justify-content:space-between;align-items:flex-start;padding:6px 0;border-bottom:1px solid rgba(0,200,255,.1);font-size:13px;gap:12px}
+.rw:last-child{border:none}
+.rk{color:#88c8e0;letter-spacing:.5px;flex-shrink:0;font-size:12px}
+.rv{text-align:right;word-break:break-word;color:#e0f4ff;font-size:13px}
+.btrack{height:8px;background:rgba(0,212,255,.12);border-radius:4px;overflow:hidden;margin:3px 0 9px}
+.bfill{height:100%;border-radius:4px;transition:width .5s}
+.blbl{display:flex;justify-content:space-between;font-size:12px;color:#88c8e0;margin-bottom:3px}
+canvas.rgc{width:100%;background:rgba(0,0,0,.3);border:1px solid rgba(0,200,255,.15)}
+.nodata{font-size:14px;color:#88c8e0;text-align:center;padding:50px;letter-spacing:2px}
+table.rtbl{width:100%;border-collapse:collapse;font-size:12px}
+table.rtbl th{color:#c8eeff;font-size:12px;letter-spacing:1px;text-align:left;padding:8px 10px;border-bottom:2px solid rgba(0,200,255,.25);white-space:nowrap;background:rgba(0,25,45,.7);font-weight:bold}
+table.rtbl td{padding:6px 10px;border-bottom:1px solid rgba(0,200,255,.1);color:#c8eeff;vertical-align:middle}
+table.rtbl tr:hover td{background:rgba(0,212,255,.07)}
+.gtag{display:inline-block;padding:4px 12px;border-radius:3px;font-size:12px;letter-spacing:.5px;margin:3px 4px 3px 0;border:1px solid;font-weight:bold}
+.locbox{background:rgba(0,10,22,.6);border:1px solid rgba(0,212,255,.25);padding:12px 14px;margin-top:8px}
+.locrow{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid rgba(0,200,255,.1)}
+.locrow:last-child{border:none}
+.loci{font-size:18px;flex-shrink:0;width:26px;text-align:center}
+.lock{font-size:12px;color:#88c8e0;letter-spacing:1px;width:120px;flex-shrink:0;padding-top:2px}
+.locv{font-size:13px;color:#e0f4ff;flex:1}
+.badge{display:inline-block;padding:3px 10px;border-radius:2px;font-size:12px;letter-spacing:1px;border:1px solid;font-weight:bold}
+.alarm-pulse{animation:pulse 1s infinite}
+#rm-inf{font-size:11px;color:#88c8e0;letter-spacing:1px;margin-left:6px}
+</style>
+<div class="rmbar">
+  <span class="rmtitle">📊 AMPHIBOT RESULTS</span>
+  <div class="rmvs"></div>
+  <button class="rmtab on" onclick="rmTab('overview',this)">OVERVIEW</button>
+  <button class="rmtab" onclick="rmTab('speed',this)">🚤 SPEED &amp; IMAGES</button>
+  <button class="rmtab" onclick="rmTab('garbage',this)">🗑 GARBAGE</button>
+  <button class="rmtab" onclick="rmTab('location',this)">📍 LOCATION</button>
+  <button class="rmtab" onclick="rmTab('graphs',this)">📈 GRAPHS</button>
+  <button class="rmtab" onclick="rmTab('phases',this)">⚙ PHASES</button>
+  <button class="rmtab" onclick="rmTab('table',this)">📋 DATA TABLE</button>
+  <span id="rm-inf" style="font-size:.44rem;color:#2d5570;letter-spacing:1.5px;margin-left:4px"></span>
+  <div style="flex:1"></div>
+  <button class="rmcl" onclick="closeResults()">✕ CLOSE</button>
+</div>
+<div id="rm-overview" class="rmpane" style="display:block"></div>
+<div id="rm-speed"    class="rmpane"></div>
+<div id="rm-garbage"  class="rmpane"></div>
+<div id="rm-location" class="rmpane"></div>
+<div id="rm-graphs"   class="rmpane"></div>
+<div id="rm-phases"   class="rmpane"></div>
+<div id="rm-table"    class="rmpane"></div>`;
+    document.body.appendChild(ov);
+  }
+  ov.style.display='flex';
+  rmRenderAll();
+  rmTab('overview', ov.querySelector('.rmtab.on'));
+}
+function closeResults(){document.getElementById('rm-ov').style.display='none';}
+function rmTab(name,btn){
+  document.querySelectorAll('#rm-ov .rmtab').forEach(t=>t.classList.remove('on'));
+  btn.classList.add('on');
+  ['overview','speed','garbage','location','graphs','phases','table'].forEach(n=>{
+    document.getElementById('rm-'+n).style.display=n===name?'block':'none';
+  });
+  if(name==='graphs') setTimeout(drawAllRG,20);
+}
+
+function pCol(p){return p>60?'#ff6820':p>25?'#ffd600':'#00ff88';}
+function lCol(l){return l==='HIGH'?'#ff6820':l==='MEDIUM'?'#ffd600':'#00ff88';}
+function bar(lbl,val,col){return `<div class="blbl"><span>${lbl}</span><span style="color:${col}">${val.toFixed(1)}%</span></div><div class="btrack"><div class="bfill" style="width:${Math.min(100,val)}%;background:${col};box-shadow:0 0 5px ${col}44"></div></div>`;}
+
+function rmRenderAll(){
+  const S=REC.series; const last=S.length?S[S.length-1]:null;
+  const noD='<div class="nodata">NO DATA YET — RUN A MISSION FIRST</div>';
+  const pc2=pollLevel;
+  document.getElementById('rm-inf').textContent=
+    E?`ENV: ${E.name} | T+ ${Math.floor(missionT/60).toString().padStart(2,'0')}:${Math.floor(missionT%60).toString().padStart(2,'0')} | ${S.length} pts`:
+    'NO MISSION';
+
+  // ── OVERVIEW ──
+  {
+    const el=document.getElementById('rm-overview');
+    if(!last){el.innerHTML=noD;return;}
+    const gc=classifyGarbage();
+    const alarm=alarmOn?'<span class="badge alarm-pulse" style="color:#ff6820;border-color:#ff6820">⚠ HIGH IN 48H</span>':'<span class="badge" style="color:#00ff88;border-color:#00ff8844">NOMINAL</span>';
+    const ovSp=computeRobotSpeedProfile();
+    const ovProf=envKey?(ENV_SPEED_PROFILE[envKey]||{}):{};
+    el.innerHTML=`
+<div class="g4">
+  <div class="cd">
+    <div class="ct">POLLUTION LEVEL</div>
+    <div class="bigv" style="color:${pCol(last.poll)};text-shadow:0 0 16px ${pCol(last.poll)}88">${last.poll}%</div>
+    <div class="bigu"><span class="badge" style="color:${lCol(pc2)};border-color:${lCol(pc2)}44">${pc2}</span></div>
+  </div>
+  <div class="cd">
+    <div class="ct">SAMPLES TAKEN</div>
+    <div class="bigv" style="color:#00ff88">${last.smp}</div>
+    <div class="bigu">PHYSICAL SAMPLES</div>
+  </div>
+  <div class="cd">
+    <div class="ct">READINGS</div>
+    <div class="bigv" style="color:#b060ff">${last.rds}</div>
+    <div class="bigu">SENSOR READINGS</div>
+  </div>
+  <div class="cd">
+    <div class="ct">SLAM NODES</div>
+    <div class="bigv" style="color:#00d4ff">${last.slam}</div>
+    <div class="bigu">MAPPED</div>
+  </div>
+</div>
+<div class="g2">
+  <div class="cd">
+    <div class="ct">SENSOR READINGS</div>
+    ${bar('POLLUTION %',      last.poll,            pCol(last.poll))}
+    ${bar('TURBIDITY %',      last.turb,            '#00d4ff')}
+    ${bar('FOAM COVERAGE %',  last.foam,            '#b060ff')}
+    ${bar('CONFIDENCE %',     last.conf,            '#ffd600')}
+    ${bar('BATTERY %',        last.bat,             last.bat>50?'#00ff88':last.bat>25?'#ffd600':'#ff6820')}
+  </div>
+  <div class="cd">
+    <div class="ct">ROBOT STATUS</div>
+    <div class="rw"><span class="rk">MODE</span><span class="rv" style="color:#00d4ff">${bot.mode.toUpperCase()}</span></div>
+    <div class="rw"><span class="rk">ALTITUDE</span><span class="rv" style="color:#00d4ff">${last.alt} m</span></div>
+    <div class="rw"><span class="rk">DEPTH</span><span class="rv" style="color:#ff6820">${last.dep} m</span></div>
+    <div class="rw"><span class="rk">SPEED</span><span class="rv">${last.spd} m/s</span></div>
+    <div class="rw"><span class="rk">BATTERY</span><span class="rv" style="color:${last.bat>50?'#00ff88':last.bat>25?'#ffd600':'#ff6820'}">${last.bat}%</span></div>
+    <div class="rw"><span class="rk">PHASE</span><span class="rv" style="color:#00d4ff">${last.ph.toUpperCase()}</span></div>
+    <div class="rw"><span class="rk">MISSION TIME</span><span class="rv">${last.t}s</span></div>
+    <div class="rw"><span class="rk">48H FORECAST</span><span class="rv">${alarm}</span></div>
+    <div class="rw"><span class="rk">TREND</span><span class="rv">${document.getElementById('l-trend').textContent}</span></div>
+  </div>
+</div>
+<div class="cd">
+  <div class="ct">DETECTED GARBAGE TYPES</div>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+    ${gc.length?gc.map(g=>`
+  <div style="display:flex;align-items:center;gap:8px;padding:5px 10px;background:${g.color}0e;border:1px solid ${g.color}44;border-left:3px solid ${g.color};margin-bottom:4px">
+    <span style="font-size:18px">${g.icon}</span>
+    <div>
+      <div style="font-size:13px;font-weight:bold;color:${g.color}">${g.type}</div>
+      <div style="font-size:11px;color:#88c8e0">${g.what.split('.')[0]}.</div>
+    </div>
+    <span style="margin-left:auto;font-family:Orbitron,monospace;font-size:13px;font-weight:900;color:${g.color}">${g.conf}%</span>
+  </div>`).join(''):'<div style="color:#88c8e0;font-size:13px;padding:8px">— No waste detected yet —</div>'}
+  </div>
+  <div class="rw"><span class="rk">ROBOT POSITION</span><span class="rv" style="color:#ffd600">${botLocationStr()}</span></div>
+  <div class="rw"><span class="rk">WASTE SOURCE</span><span class="rv" style="color:#ff6820">${sourceLocationStr()}</span></div>
+  <div class="rw"><span class="rk">PREDICTED DEST</span><span class="rv" style="color:#ffd600">${destLocationStr()}</span></div>
+  <div class="rw"><span class="rk">DISPERSION RATE</span><span class="rv" style="color:#b060ff">${(dispersionRate*100).toFixed(3)}%/hr</span></div>
+</div>
+<div class="g4" style="margin-top:12px">
+  <div class="cd">
+    <div class="ct">ROBOT SPEED</div>
+    <div class="bigv" style="color:#00d4ff;text-shadow:0 0 14px #00d4ff88">${ovSp.robotSpeed.toFixed(3)}</div>
+    <div class="bigu">m/s vs WATER FLOW</div>
+  </div>
+  <div class="cd">
+    <div class="ct">WATER FLOW</div>
+    <div class="bigv" style="color:#ffd600;text-shadow:0 0 14px #ffd60088">${ovSp.flowMag.toFixed(3)}</div>
+    <div class="bigu">m/s FLOW MAGNITUDE</div>
+  </div>
+  <div class="cd">
+    <div class="ct">IMAGES CAPTURED</div>
+    <div class="bigv" style="color:#00ff88;text-shadow:0 0 14px #00ff8888">${camImagesTotal.toLocaleString()}</div>
+    <div class="bigu">CAMERA FRAMES → YOLO</div>
+  </div>
+  <div class="cd">
+    <div class="ct">DISTANCE COVERED</div>
+    <div class="bigv" style="color:#b060ff;text-shadow:0 0 14px #b060ff88">${camDistTraveled.toFixed(2)}</div>
+    <div class="bigu">METERS SURVEYED</div>
+  </div>
+</div>
+<div class="cd" style="margin-bottom:12px;border-color:rgba(0,212,255,.35)">
+  <div class="ct">SPEED STRATEGY — ${E?E.name:'—'}</div>
+  <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start">
+    <div style="flex:1;min-width:200px">
+      <div class="rw"><span class="rk">ENVIRONMENT</span><span class="rv" style="color:#00d4ff">${E?E.name:'—'}</span></div>
+      <div class="rw"><span class="rk">STRATEGY</span><span class="rv" style="color:#b060ff">${ovProf.strategy||'—'}</span></div>
+      <div class="rw"><span class="rk">ROBOT SPEED</span><span class="rv" style="color:#00d4ff">${ovSp.robotSpeed.toFixed(3)} m/s</span></div>
+      <div class="rw"><span class="rk">WATER FLOW</span><span class="rv" style="color:#ffd600">${ovSp.flowMag.toFixed(3)} m/s</span></div>
+      <div class="rw"><span class="rk">THRUST REQUIRED</span><span class="rv" style="color:#ff6820">${ovSp.thrust.toFixed(3)} N·rel</span></div>
+      <div class="rw"><span class="rk">RELATIVE SPEED</span><span class="rv" style="color:#00ff88">${ovSp.relSpeed.toFixed(3)} m/s</span></div>
+    </div>
+    <div style="flex:1;min-width:200px">
+      <div class="rw"><span class="rk">IMAGES / METER</span><span class="rv" style="color:#00ff88">${ovProf.imgPerMeter||'—'}</span></div>
+      <div class="rw"><span class="rk">IMAGES / SEC</span><span class="rv" style="color:#00ff88">${ovSp.imagesPerSec.toFixed(0)}</span></div>
+      <div class="rw"><span class="rk">TOTAL IMAGES</span><span class="rv" style="color:#00ff88">${camImagesTotal.toLocaleString()}</span></div>
+      <div class="rw"><span class="rk">DISTANCE COVERED</span><span class="rv" style="color:#b060ff">${camDistTraveled.toFixed(2)} m</span></div>
+      <div class="rw"><span class="rk">YOLO INTERVAL</span><span class="rv" style="color:#ffd600">${ovProf.yoloInterval||120} ms</span></div>
+      <div class="rw"><span class="rk">STRATEGY DESC</span><span class="rv" style="font-size:11px;color:#88c8e0">${ovProf.desc||'—'}</span></div>
+    </div>
+  </div>
+</div>`;
+  }
+
+  // ── GARBAGE TAB ──
+  {
+    const el=document.getElementById('rm-garbage');
+    const gc=classifyGarbage();
+    const dets=REC.detections;
+
+    const riskColor = r => r==='HIGH'?'#ff2d55':r==='MEDIUM'?'#ffd600':'#00ff88';
+
+    if(!gc.length){
+      el.innerHTML=`<div class="nodata">🔍 No waste detected yet.<br><span style="font-size:12px;color:#6ab4cc">Run HOVER → CLASSIFY → SAMPLE phases to detect garbage types.</span></div>`;
+    } else {
+      // Summary strip
+      const summaryCards = gc.map(g=>`
+        <div style="background:${g.color}10;border:1px solid ${g.color}44;border-left:3px solid ${g.color};padding:6px 12px;display:flex;align-items:center;gap:8px">
+          <span style="font-size:20px">${g.icon}</span>
+          <div>
+            <div style="font-size:13px;font-weight:bold;color:${g.color}">${g.type}</div>
+            <div style="font-size:11px;color:#88c8e0">Detection confidence: <b style="color:${g.color}">${g.conf}%</b></div>
+          </div>
+        </div>`).join('');
+
+      // Detailed cards
+      const detailCards = gc.map(g=>`
+        <div class="cd" style="border-left:3px solid ${g.color}">
+          <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:10px">
+            <span style="font-size:32px;line-height:1">${g.icon}</span>
+            <div style="flex:1">
+              <div style="font-family:Orbitron,monospace;font-size:14px;font-weight:900;color:${g.color};letter-spacing:1px">${g.type}</div>
+              <div style="display:flex;gap:8px;margin-top:5px;flex-wrap:wrap">
+                <span class="badge" style="color:${g.color};border-color:${g.color}55;background:${g.color}12">CONF: ${g.conf}%</span>
+                <span class="badge" style="color:#88c8e0;border-color:#88c8e044">ENV: ${E?E.name:'—'}</span>
+                <span class="badge" style="color:${pollLevel==='HIGH'?'#ff2d55':pollLevel==='MEDIUM'?'#ffd600':'#00ff88'};border-color:${pollLevel==='HIGH'?'#ff2d5544':pollLevel==='MEDIUM'?'#ffd60044':'#00ff8844'}">${pollLevel} POLLUTION</span>
+              </div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px">
+            <div style="background:rgba(0,10,22,.6);border:1px solid rgba(0,200,255,.15);padding:10px">
+              <div style="font-size:11px;color:#88c8e0;letter-spacing:2px;margin-bottom:6px;font-weight:bold">📋 WHAT IS IT</div>
+              <div style="font-size:13px;color:#c8eeff;line-height:1.6">${g.what}</div>
+            </div>
+            <div style="background:rgba(0,10,22,.6);border:1px solid rgba(0,200,255,.15);padding:10px">
+              <div style="font-size:11px;color:#88c8e0;letter-spacing:2px;margin-bottom:6px;font-weight:bold">🏭 SOURCE</div>
+              <div style="font-size:13px;color:#c8eeff;line-height:1.6">${g.source}</div>
+            </div>
+          </div>
+          <div style="background:rgba(255,45,85,.06);border:1px solid rgba(255,45,85,.2);padding:10px;margin-top:10px">
+            <div style="font-size:11px;color:#ff6880;letter-spacing:2px;margin-bottom:5px;font-weight:bold">⚠️ ENVIRONMENTAL RISK</div>
+            <div style="font-size:13px;color:#ffc0c8;line-height:1.6">${g.risk}</div>
+          </div>
+        </div>`).join('');
+
+      // Detection history table
+      const histRows = dets.length ? dets.slice().reverse().slice(0,20).map(d=>`<tr>
+        <td style="color:#88c8e0">${d.t}s</td>
+        <td style="color:#00d4ff">${d.ph}</td>
+        <td style="color:${d.poll>60?'#ff6820':d.poll>25?'#ffd600':'#00ff88'}">${d.poll}%</td>
+        <td>${d.types.map(t=>`<span style="color:${t.color};margin-right:6px">${t.icon} ${t.type}</span>`).join('')}</td>
+        <td style="color:#ffd600;font-size:11px">${d.botLoc}</td>
+      </tr>`).join('') : '';
+
+      el.innerHTML=`
+<div style="display:grid;gap:8px;margin-bottom:14px">${summaryCards}</div>
+<div class="g1">${detailCards}</div>
+${dets.length?`
+<div class="cd">
+  <div class="ct">DETECTION HISTORY LOG</div>
+  <div style="max-height:260px;overflow-y:auto">
+  <table class="rtbl">
+    <thead><tr><th>TIME</th><th>PHASE</th><th>POLLUTION</th><th>WASTE TYPES DETECTED</th><th>ROBOT LOCATION</th></tr></thead>
+    <tbody>${histRows}</tbody>
+  </table>
+  </div>
+</div>`:''}`;
+    }
+  }
+
+  // ── LOCATION TAB ──
+  {
+    const el=document.getElementById('rm-location');
+    const last=S.length?S[S.length-1]:null;
+    el.innerHTML=`
+<div class="g2">
+  <div class="cd">
+    <div class="ct">ROBOT CURRENT POSITION</div>
+    <div class="locbox">
+      <div class="locrow"><span class="loci">🤖</span><span class="lock">POSITION</span><span class="locv" style="color:#ffd600">${botLocationStr()}</span></div>
+      <div class="locrow"><span class="loci">📏</span><span class="lock">X POSITION</span><span class="locv" style="color:#00d4ff">${last?last.botX:0}% across ${E?E.name:'—'}</span></div>
+      <div class="locrow"><span class="loci">⬆️</span><span class="lock">ALTITUDE</span><span class="locv" style="color:#00d4ff">${bot.altitude.toFixed(2)} m</span></div>
+      <div class="locrow"><span class="loci">⬇️</span><span class="lock">DEPTH</span><span class="locv" style="color:#ff6820">${bot.depth.toFixed(3)} m</span></div>
+      <div class="locrow"><span class="loci">💨</span><span class="lock">SPEED</span><span class="locv">${bot.speed.toFixed(3)} m/s</span></div>
+      <div class="locrow"><span class="loci">⚙️</span><span class="lock">MODE</span><span class="locv" style="color:#00d4ff">${bot.mode.toUpperCase()}</span></div>
+    </div>
+  </div>
+  <div class="cd">
+    <div class="ct">ENVIRONMENT</div>
+    <div class="locbox">
+      <div class="locrow"><span class="loci">🌍</span><span class="lock">ENV TYPE</span><span class="locv" style="color:#00d4ff">${E?E.name:'—'}</span></div>
+      <div class="locrow"><span class="loci">🌊</span><span class="lock">WATER DEPTH</span><span class="locv">${E?E.waterDepth+'m':'—'}</span></div>
+      <div class="locrow"><span class="loci">💧</span><span class="lock">DENSITY</span><span class="locv">${E?E.density+' kg/m³':'—'}</span></div>
+      <div class="locrow"><span class="loci">➡️</span><span class="lock">FLOW vx</span><span class="locv" style="color:#b060ff">${E?E.flow.vx.toFixed(3)+' m/s':'—'}</span></div>
+      <div class="locrow"><span class="loci">⬇️</span><span class="lock">FLOW vy</span><span class="locv" style="color:#b060ff">${E?E.flow.vy.toFixed(3)+' m/s':'—'}</span></div>
+      <div class="locrow"><span class="loci">📐</span><span class="lock">SAMPLE DEPTH</span><span class="locv">${E?E.sampleDepth+'m':'—'}</span></div>
+    </div>
+  </div>
+</div>
+<div class="g2">
+  <div class="cd">
+    <div class="ct">WASTE SOURCE LOCATION</div>
+    <div class="locbox">
+      <div class="locrow"><span class="loci">⚠️</span><span class="lock">SOURCE</span><span class="locv" style="color:#ff6820">${sourceLocationStr()}</span></div>
+      <div class="locrow"><span class="loci">📍</span><span class="lock">X POSITION</span><span class="locv" style="color:#ff6820">${last?last.srcX:0}% across</span></div>
+      <div class="locrow"><span class="loci">🔬</span><span class="lock">PLUMES</span><span class="locv">${E?E.plumes.length+' detected':'—'}</span></div>
+      <div class="locrow"><span class="loci">📉</span><span class="lock">DISPERSION</span><span class="locv" style="color:#b060ff">${(dispersionRate*100).toFixed(3)}%/hr</span></div>
+      <div class="locrow"><span class="loci">✅</span><span class="lock">CONFIRMED</span><span class="locv" style="color:${bot.sourceEst?'#00ff88':'#2d5570'}">${bot.sourceEst?'YES — X='+((bot.sourceEst.x/cv.width*100).toFixed(0))+'%':'NOT YET'}</span></div>
+    </div>
+  </div>
+  <div class="cd">
+    <div class="ct">PREDICTED WASTE DESTINATION</div>
+    <div class="locbox">
+      <div class="locrow"><span class="loci">🔮</span><span class="lock">DESTINATION</span><span class="locv" style="color:#ffd600">${destLocationStr()}</span></div>
+      <div class="locrow"><span class="loci">📍</span><span class="lock">PRED X</span><span class="locv" style="color:#ffd600">${last?last.dstX:0}% across</span></div>
+      <div class="locrow"><span class="loci">✅</span><span class="lock">CONFIDENCE</span><span class="locv" style="color:#00ff88">${last?last.dstConf:0}%</span></div>
+      <div class="locrow"><span class="loci">⏱️</span><span class="lock">TIME HORIZON</span><span class="locv">60 seconds ahead</span></div>
+      <div class="locrow"><span class="loci">🌊</span><span class="lock">TRACE STATUS</span><span class="locv" style="color:${traceActive?'#00ff88':'#2d5570'}">${traceActive?'ACTIVE':'INACTIVE'}</span></div>
+    </div>
+  </div>
+</div>
+${REC.waste.length?`
+<div class="cd">
+  <div class="ct">WASTE POSITION HISTORY (every 5s)</div>
+  <div style="max-height:200px;overflow-y:auto">
+  <table class="rtbl">
+    <thead><tr><th>T(s)</th><th>ROBOT LOCATION</th><th>SOURCE X%</th><th>PRED DEST X%</th><th>DEST DESCRIPTION</th><th>CONF%</th><th>DISP%/hr</th></tr></thead>
+    <tbody>${REC.waste.slice().reverse().map(w=>`<tr>
+      <td style="color:#2d5570">${w.t}</td>
+      <td style="color:#ffd600;font-size:.44rem">${w.botLoc}</td>
+      <td style="color:#ff6820">${w.srcX}%</td>
+      <td style="color:#ffd600">${w.dstX}%</td>
+      <td style="color:#8ecce0;font-size:.44rem">${w.dstLoc}</td>
+      <td style="color:#00ff88">${w.conf}%</td>
+      <td style="color:#b060ff">${w.disp}%</td>
+    </tr>`).join('')}
+    </tbody>
+  </table>
+  </div>
+</div>`:''}`;
+  }
+
+  // ── SPEED & IMAGES TAB ──
+  {
+    const el=document.getElementById('rm-speed');
+    const sp=computeRobotSpeedProfile();
+    const prof=envKey?(ENV_SPEED_PROFILE[envKey]||{}):{};
+    // Build per-env comparison table
+    const envRows=Object.entries(ENV_SPEED_PROFILE).map(([key,p])=>{
+      const isActive=key===envKey;
+      const flowMag=ENVS[key]?Math.sqrt(ENVS[key].flow.vx**2+ENVS[key].flow.vy**2):0;
+      const robSpd=p.baseSpeed+flowMag*p.flowComp;
+      const imgsSec=(p.imgPerMeter*robSpd).toFixed(0);
+      return `<tr style="${isActive?'background:rgba(0,212,255,.08);':''}">
+        <td style="color:#00d4ff;font-weight:${isActive?'bold':'normal'}">${ENVS[key]?ENVS[key].name:key.toUpperCase()}${isActive?' ◀':''}</td>
+        <td style="color:#ffd600">${flowMag.toFixed(3)} m/s</td>
+        <td style="color:#00d4ff">${robSpd.toFixed(3)} m/s</td>
+        <td style="color:#ff6820">${(p.baseSpeed+flowMag*(p.flowComp-1)).toFixed(3)} N·rel</td>
+        <td style="color:#b060ff">${p.strategy}</td>
+        <td style="color:#00ff88">${p.imgPerMeter}</td>
+        <td style="color:#00ff88">${imgsSec}</td>
+        <td style="color:#ffd600">${p.yoloInterval} ms</td>
+        <td style="font-size:.44rem;color:#88c8e0">${p.desc}</td>
+      </tr>`;
+    }).join('');
+
+    // Per-phase speed & image table from recorded phases
+    const phaseRows=REC.phases.length?REC.phases.map(p=>`<tr>
+      <td style="color:#00d4ff">${p.phase.toUpperCase()}</td>
+      <td style="color:#ffd600">${p.dur}s</td>
+      <td style="color:#00d4ff">${p.rspd||'—'} m/s</td>
+      <td style="color:#ffd600">${p.wflow||'—'} m/s</td>
+      <td style="color:#b060ff">${p.strategy||'—'}</td>
+      <td style="color:#00ff88">${(p.rimgs||0).toLocaleString()}</td>
+      <td style="color:#b060ff">${p.rdist||'0.00'} m</td>
+      <td style="color:#ffd600">${p.rimgs&&p.rdist&&p.rdist>0?(p.rimgs/p.rdist).toFixed(0):'—'}</td>
+    </tr>`).join(''):'<tr><td colspan="8" style="color:#2d5570;text-align:center">No phases completed yet</td></tr>';
+
+    // Image capture timeline (every 5th entry)
+    const imgRows=camImgBuffer.filter((_,i)=>i%5===0).slice(-40).reverse().map(r=>`<tr>
+      <td style="color:#2d5570">${r.t}s</td>
+      <td style="color:#00d4ff">${r.ph}</td>
+      <td style="color:#00d4ff">${r.speed} m/s</td>
+      <td style="color:#ffd600">${r.flow} m/s</td>
+      <td style="color:#00ff88">${r.imgs}</td>
+      <td style="color:#b060ff">${r.dist.toFixed(4)} m</td>
+      <td style="color:#ffd600">${r.botX}%</td>
+      <td style="color:${pCol(r.poll)}">${r.poll}%</td>
+    </tr>`).join('') || '<tr><td colspan="8" style="color:#2d5570;text-align:center">No image data yet</td></tr>';
+
+    el.innerHTML=`
+<div class="g4" style="margin-bottom:12px">
+  <div class="cd">
+    <div class="ct">ROBOT SPEED</div>
+    <div class="bigv" style="color:#00d4ff;text-shadow:0 0 14px #00d4ff88">${sp.robotSpeed.toFixed(3)}</div>
+    <div class="bigu">m/s (env-adaptive)</div>
+  </div>
+  <div class="cd">
+    <div class="ct">WATER FLOW</div>
+    <div class="bigv" style="color:#ffd600;text-shadow:0 0 14px #ffd60088">${sp.flowMag.toFixed(3)}</div>
+    <div class="bigu">m/s magnitude</div>
+  </div>
+  <div class="cd">
+    <div class="ct">IMAGES CAPTURED</div>
+    <div class="bigv" style="color:#00ff88;text-shadow:0 0 14px #00ff8888">${camImagesTotal.toLocaleString()}</div>
+    <div class="bigu">→ YOLO detection</div>
+  </div>
+  <div class="cd">
+    <div class="ct">IMGS / METER</div>
+    <div class="bigv" style="color:#b060ff;text-shadow:0 0 14px #b060ff88">${prof.imgPerMeter||'—'}</div>
+    <div class="bigu">at ${sp.robotSpeed.toFixed(2)} m/s → ${sp.imagesPerSec.toFixed(0)}/s</div>
+  </div>
+</div>
+<div class="cd" style="margin-bottom:12px">
+  <div class="ct">HOW YOLO USES ROBOT CAMERA IMAGES</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div style="background:rgba(0,10,22,.6);border:1px solid rgba(0,212,255,.18);padding:12px">
+      <div style="font-size:11px;color:#88c8e0;letter-spacing:2px;margin-bottom:8px;font-weight:bold">📸 IMAGE CAPTURE PIPELINE</div>
+      <div style="font-size:12px;color:#c8eeff;line-height:2">
+        1. Robot camera (inside chassis) captures frames<br>
+        2. Capture rate = <b style="color:#00ff88">${prof.imgPerMeter||'—'} images/meter</b> × speed<br>
+        3. At <b style="color:#00d4ff">${sp.robotSpeed.toFixed(3)} m/s</b> → <b style="color:#00ff88">${sp.imagesPerSec.toFixed(0)} frames/sec</b><br>
+        4. Each frame resized to <b style="color:#ffd600">640×640 px</b> (YOLO input)<br>
+        5. YOLOv8n-seg runs inference → bounding boxes<br>
+        6. Detections published to <b style="color:#b060ff">/yolo/detections</b> (ROS2)
+      </div>
+    </div>
+    <div style="background:rgba(0,10,22,.6);border:1px solid rgba(0,212,255,.18);padding:12px">
+      <div style="font-size:11px;color:#88c8e0;letter-spacing:2px;margin-bottom:8px;font-weight:bold">🤖 ROBOT SPEED vs WATER FLOW — ${E?E.name:'—'}</div>
+      <div class="rw"><span class="rk">STRATEGY</span><span class="rv" style="color:#b060ff">${prof.strategy||'—'}</span></div>
+      <div class="rw"><span class="rk">ROBOT SPEED</span><span class="rv" style="color:#00d4ff">${sp.robotSpeed.toFixed(3)} m/s</span></div>
+      <div class="rw"><span class="rk">WATER FLOW</span><span class="rv" style="color:#ffd600">${sp.flowMag.toFixed(3)} m/s</span></div>
+      <div class="rw"><span class="rk">EXTRA THRUST</span><span class="rv" style="color:#ff6820">${sp.thrust.toFixed(3)} N (rel)</span></div>
+      <div class="rw"><span class="rk">RELATIVE SPEED</span><span class="rv" style="color:#00ff88">${sp.relSpeed.toFixed(3)} m/s</span></div>
+      <div style="font-size:11px;color:#88c8e0;margin-top:8px;line-height:1.6">${prof.desc||'—'}</div>
+    </div>
+  </div>
+</div>
+<div class="cd" style="margin-bottom:12px">
+  <div class="ct">ALL ENVIRONMENTS — SPEED vs FLOW COMPARISON</div>
+  <div style="overflow-x:auto">
+  <table class="rtbl">
+    <thead><tr><th>ENVIRONMENT</th><th>WATER FLOW</th><th>ROBOT SPEED</th><th>EXTRA THRUST</th><th>STRATEGY</th><th>IMG/m</th><th>IMG/s</th><th>YOLO ms</th><th>DESCRIPTION</th></tr></thead>
+    <tbody>${envRows}</tbody>
+  </table>
+  </div>
+</div>
+<div class="cd" style="margin-bottom:12px">
+  <div class="ct">PER-PHASE SPEED & IMAGE STATS</div>
+  <div style="overflow-x:auto">
+  <table class="rtbl">
+    <thead><tr><th>PHASE</th><th>DURATION</th><th>ROBOT SPD</th><th>WATER FLOW</th><th>STRATEGY</th><th>IMGS CAPTURED</th><th>DIST COVERED</th><th>IMG/m</th></tr></thead>
+    <tbody>${phaseRows}</tbody>
+  </table>
+  </div>
+</div>
+<div class="cd">
+  <div class="ct">IMAGE CAPTURE LOG (sampled, newest first)</div>
+  <div style="overflow-x:auto;max-height:280px">
+  <table class="rtbl">
+    <thead><tr><th>T(s)</th><th>PHASE</th><th>ROBOT SPD</th><th>FLOW</th><th>IMGS</th><th>DIST</th><th>BOT X%</th><th>POLL%</th></tr></thead>
+    <tbody>${imgRows}</tbody>
+  </table>
+  </div>
+</div>`;
+  }
+
+  // ── GRAPHS TAB ── (canvases only, drawn after render)
+  {
+    const el=document.getElementById('rm-graphs');
+    if(S.length<2){el.innerHTML=noD;return;}
+    el.innerHTML=`
+<div class="g2">
+  <div class="cd"><div class="ct">POLLUTION % vs TIME</div><canvas id="rg0" class="rgc" height="100"></canvas></div>
+  <div class="cd"><div class="ct">TURBIDITY % vs TIME</div><canvas id="rg1" class="rgc" height="100"></canvas></div>
+</div>
+<div class="g2">
+  <div class="cd"><div class="ct">FOAM COVERAGE vs TIME</div><canvas id="rg2" class="rgc" height="100"></canvas></div>
+  <div class="cd"><div class="ct">SENSOR CONFIDENCE vs TIME</div><canvas id="rg3" class="rgc" height="100"></canvas></div>
+</div>
+<div class="g2">
+  <div class="cd"><div class="ct">ALTITUDE & DEPTH vs TIME</div><canvas id="rg4" class="rgc" height="100"></canvas></div>
+  <div class="cd"><div class="ct">SPEED vs TIME</div><canvas id="rg5" class="rgc" height="100"></canvas></div>
+</div>
+<div class="g2">
+  <div class="cd"><div class="ct">BATTERY % vs TIME</div><canvas id="rg6" class="rgc" height="100"></canvas></div>
+  <div class="cd"><div class="ct">READINGS & SAMPLES vs TIME</div><canvas id="rg7" class="rgc" height="100"></canvas></div>
+</div>
+<div class="g2">
+  <div class="cd"><div class="ct">ROBOT SPEED vs TIME</div><canvas id="rg8" class="rgc" height="100"></canvas></div>
+  <div class="cd"><div class="ct">IMAGES CAPTURED vs TIME</div><canvas id="rg9" class="rgc" height="100"></canvas></div>
+</div>`;
+  }
+
+  // ── PHASES TAB ──
+  {
+    const el=document.getElementById('rm-phases');
+    el.innerHTML=REC.phases.length?`
+<div class="cd">
+  <div class="ct">PHASE COMPLETION SNAPSHOTS</div>
+  <div style="overflow-x:auto">
+  <table class="rtbl">
+    <thead><tr><th>PHASE</th><th>DURATION</th><th>POLLUTION%</th><th>LEVEL</th><th>GARBAGE DETECTED</th><th>ROBOT SPD</th><th>WATER FLOW</th><th>IMGS</th><th>DIST</th><th>ROBOT LOCATION</th><th>TURBIDITY</th><th>SLAM</th><th>READS</th><th>SAMPLES</th><th>BATTERY</th></tr></thead>
+    <tbody>${REC.phases.map(p=>{
+      const gc=p.types.map(t=>`<span style="color:${t.color}">${t.icon}${t.type.split('/')[0].trim()}</span>`).join(' ');
+      return `<tr>
+        <td style="color:#00d4ff">${p.phase.toUpperCase()}</td>
+        <td style="color:#2d5570">${p.dur}s</td>
+        <td style="color:${pCol(p.poll)}">${p.poll}%</td>
+        <td><span class="badge" style="color:${lCol(p.lvl)};border-color:${lCol(p.lvl)}44">${p.lvl}</span></td>
+        <td style="font-size:.44rem">${gc||'<span style="color:#2d5570">none</span>'}</td>
+        <td style="color:#00d4ff">${p.rspd||'—'} m/s</td>
+        <td style="color:#ffd600">${p.wflow||'—'} m/s</td>
+        <td style="color:#00ff88">${(p.rimgs||0).toLocaleString()}</td>
+        <td style="color:#b060ff">${p.rdist||'0'} m</td>
+        <td style="color:#ffd600;font-size:.44rem">${p.botLoc}</td>
+        <td style="color:#00d4ff">${(p.turb*100).toFixed(1)}%</td>
+        <td style="color:#b060ff">${p.slam}</td>
+        <td>${p.rds}</td>
+        <td style="color:#00ff88">${p.smp}</td>
+        <td style="color:${p.bat>50?'#00ff88':p.bat>25?'#ffd600':'#ff6820'}">${p.bat}%</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>
+  </div>
+</div>`:noD;
+  }
+
+  // ── DATA TABLE ──
+  {
+    const el=document.getElementById('rm-table');
+    el.innerHTML=S.length?`
+<div class="cd">
+  <div class="ct">FULL TIME-SERIES DATA (${S.length} records)</div>
+  <div style="max-height:500px;overflow-y:auto">
+  <table class="rtbl">
+    <thead><tr><th>T(s)</th><th>PHASE</th><th>POLL%</th><th>TURB%</th><th>FOAM%</th><th>CONF%</th><th>ALT m</th><th>DEP m</th><th>SPD</th><th>BAT%</th><th>READS</th><th>SMPL</th><th>SLAM</th><th>BOT X%</th><th>SRC X%</th><th>DST X%</th></tr></thead>
+    <tbody>${S.map(r=>`<tr>
+      <td style="color:#2d5570">${r.t}</td>
+      <td style="color:#00d4ff;font-size:.42rem">${r.ph}</td>
+      <td style="color:${pCol(r.poll)}">${r.poll}</td>
+      <td style="color:#00d4ff">${r.turb}</td>
+      <td style="color:#b060ff">${r.foam}</td>
+      <td style="color:#ffd600">${r.conf}</td>
+      <td>${r.alt}</td>
+      <td style="color:#ff6820">${r.dep}</td>
+      <td>${r.spd}</td>
+      <td style="color:${r.bat>50?'#00ff88':r.bat>25?'#ffd600':'#ff6820'}">${r.bat}</td>
+      <td>${r.rds}</td>
+      <td style="color:#00ff88">${r.smp}</td>
+      <td style="color:#b060ff">${r.slam}</td>
+      <td style="color:#ffd600">${r.botX}%</td>
+      <td style="color:#ff6820">${r.srcX}%</td>
+      <td style="color:#ffd600">${r.dstX}%</td>
+    </tr>`).join('')}</tbody>
+  </table>
+  </div>
+</div>`:noD;
+  }
+}
+
+function drawAllRG(){
+  const S=REC.series; if(S.length<2)return;
+  const ts=S.map(r=>r.t);
+  drawRG('rg0',ts,[S.map(r=>r.poll)],              ['#ffd600'],100,           ['POLLUTION%']);
+  drawRG('rg1',ts,[S.map(r=>r.turb)],              ['#00d4ff'],100,           ['TURBIDITY%']);
+  drawRG('rg2',ts,[S.map(r=>r.foam)],              ['#b060ff'],100,           ['FOAM%']);
+  drawRG('rg3',ts,[S.map(r=>r.conf)],              ['#ffd600'],100,           ['CONFIDENCE%']);
+  drawRG('rg4',ts,[S.map(r=>r.alt),S.map(r=>r.dep)],['#00d4ff','#ff6820'],22,['ALTITUDE','DEPTH']);
+  drawRG('rg5',ts,[S.map(r=>r.spd)],              ['#00ff88'],Math.max(...S.map(r=>r.spd),1)*1.1,['SPEED']);
+  drawRG('rg6',ts,[S.map(r=>r.bat)],              ['#00ff88'],100,            ['BATTERY%']);
+  drawRG('rg7',ts,[S.map(r=>r.rds),S.map(r=>r.smp)],['#b060ff','#00ff88'],Math.max(...S.map(r=>r.rds),1)*1.1,['READINGS','SAMPLES']);
+  if(document.getElementById('rg8')) drawRG('rg8',ts,[S.map(r=>r.rspd||0),S.map(r=>r.wflow||0)],['#00d4ff','#ffd600'],Math.max(...S.map(r=>r.rspd||0),1)*1.2,['ROBOT SPD','WATER FLOW']);
+  if(document.getElementById('rg9')) drawRG('rg9',ts,[S.map(r=>r.rimgs||0)],['#00ff88'],Math.max(...S.map(r=>r.rimgs||0),1)*1.1,['IMGS CAPTURED']);
+}
+
+function drawRG(id,ts,datasets,colors,maxY,labels){
+  const cv2=document.getElementById(id); if(!cv2)return;
+  const W=cv2.offsetWidth,H=cv2.height||100; cv2.width=W;
+  const c=cv2.getContext('2d');
+  c.clearRect(0,0,W,H);
+  const L=28,R=6,T=4,B=14,PW=W-L-R,PH=H-T-B;
+  // Y-axis label (rotated)
+  c.save();
+  c.fillStyle='rgba(0,200,255,.45)';
+  c.font='6.5px Share Tech Mono';
+  c.textAlign='center';
+  c.translate(7,T+PH/2);
+  c.rotate(-Math.PI/2);
+  c.fillText(labels[0],0,0);
+  c.restore();
+  // X-axis label
+  c.fillStyle='rgba(0,200,255,.45)';
+  c.font='6.5px Share Tech Mono';
+  c.textAlign='center';
+  c.fillText('TIME (s)',L+PW/2,H);
+  for(let i=0;i<=4;i++){
+    const y=T+PH*(i/4);
+    c.strokeStyle='rgba(0,200,255,.06)';c.lineWidth=1;
+    c.beginPath();c.moveTo(L,y);c.lineTo(W-R,y);c.stroke();
+    c.fillStyle='rgba(0,200,255,.28)';c.font='7px Share Tech Mono';c.textAlign='right';
+    c.fillText(((1-i/4)*maxY).toFixed(maxY<5?1:0),L-2,y+3);
+  }
+  const n=ts.length; if(n<2)return;
+  datasets.forEach((data,di)=>{
+    const col=colors[di];
+    const pts=data.map((v,i)=>({x:L+PW*(i/(n-1)),y:T+PH*(1-Math.min(v,maxY)/maxY)}));
+    const g=c.createLinearGradient(0,T,0,H-B);
+    g.addColorStop(0,col+'2a');g.addColorStop(1,'rgba(0,0,0,.01)');
+    c.beginPath();c.moveTo(pts[0].x,H-B);
+    pts.forEach(p=>c.lineTo(p.x,p.y));
+    c.lineTo(pts[pts.length-1].x,H-B);c.closePath();
+    c.fillStyle=g;c.fill();
+    c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y));
+    c.strokeStyle=col;c.lineWidth=1.6;c.shadowColor=col;c.shadowBlur=3;c.stroke();c.shadowBlur=0;
+    const lp=pts[pts.length-1];
+    c.beginPath();c.arc(lp.x,lp.y,3,0,Math.PI*2);
+    c.fillStyle=col;c.shadowColor=col;c.shadowBlur=6;c.fill();c.shadowBlur=0;
+    c.fillStyle=col;c.font='7px Share Tech Mono';c.textAlign='left';
+    c.fillText('─ '+labels[di],L+di*72,H-1);
+  });
+  c.fillStyle='rgba(0,200,255,.22)';c.font='7px Share Tech Mono';c.textAlign='center';
+  const step=Math.max(1,Math.floor(n/6));
+  ts.forEach((t,i)=>{if(i%step===0)c.fillText(t+'s',L+PW*(i/(n-1)),H-B+11);});
+}
+
+// ─── DYNAMIC ENV PROFILE LOADER ─────────────────────────────────────────────
+// Fetches ENV_SPEED_PROFILE and ENVS from the backend so the frontend
+// does not hard-code environment data. Falls back to the defaults above
+// if the server is unreachable.
+(async function loadEnvProfiles() {
+  try {
+    const origin = window.location.origin.replace(/^http/, 'http');
+    const res = await fetch(origin + '/api/env-profiles');
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+
+    // Merge fetched speedProfiles into ENV_SPEED_PROFILE
+    if (data.speedProfiles && typeof data.speedProfiles === 'object') {
+      Object.assign(ENV_SPEED_PROFILE, data.speedProfiles);
+    }
+
+    // Merge fetched environments into ENVS
+    if (data.environments && typeof data.environments === 'object') {
+      Object.assign(ENVS, data.environments);
+    }
+
+    log('✅ [CONFIG] Environment profiles loaded from server (/api/env-profiles)', 'ld');
+  } catch (e) {
+    log('⚠ [CONFIG] Could not fetch env-profiles from server — using built-in defaults (' + e.message + ')', 'lh');
+  }
+})();
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

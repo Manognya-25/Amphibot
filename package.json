@@ -1,0 +1,26 @@
+{
+  "name": "amphibot-mission-control",
+  "version": "1.0.0",
+  "description": "AMPHIBOT Mission Control — Node.js + ROS2 Jazzy + Gazebo Harmonic",
+  "main": "backend/server.js",
+  "scripts": {
+    "start":     "node backend/server.js",
+    "dev":       "node --watch backend/server.js",
+    "ros2":      "bash -c 'source /opt/ros/jazzy/setup.bash && node backend/server.js'",
+    "bridge":    "bash -c 'source /opt/ros/jazzy/setup.bash && ros2 run ros_gz_bridge parameter_bridge --ros-args -p config_file:=$(pwd)/gazebo/ros_gz_bridge.yaml'",
+    "robot":     "bash -c 'source /opt/ros/jazzy/setup.bash && python3 ros2_nodes/robot_node.py'",
+    "yolo":      "bash -c 'source /opt/ros/jazzy/setup.bash && python3 ros2_nodes/yolo_node.py'",
+    "gazebo":    "bash -c 'source /opt/ros/jazzy/setup.bash && gz sim -v4 gazebo/amphibot_world.sdf'"
+  },
+  "dependencies": {
+    "ws":                 "^8.18.0",
+    "@anthropic-ai/sdk":  "^0.37.0"
+  },
+  "optionalDependencies": {
+    "rclnodejs": "^0.25.0",
+    "sharp":     "^0.33.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
